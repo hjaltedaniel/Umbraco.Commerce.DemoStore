@@ -25,6 +25,8 @@ Open [the local storefront](https://localhost:44322). The repo ships with a SQLi
 
 To populate a fresh Relewise dataset, sign into the [local Umbraco backoffice](https://localhost:44322/umbraco) with the bundled demo account, `admin@example.com` / `password1234`. Open **Settings → Relewise Dashboard** and run a full export. Once the entities are in Relewise, try a search or open a category page.
 
+If you're running without Relewise, go to **Settings → Advanced → Search** and rebuild the `Umb_PublishedContent` index to populate local search and category results on a fresh checkout.
+
 ### Add home page recommendation blocks
 
 The bundled database is the upstream demo seed. To enable the optional home page placements in your own copy:
