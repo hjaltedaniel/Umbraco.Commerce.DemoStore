@@ -47,6 +47,8 @@ if (relewiseConfigured)
     builder.Services.AddSingleton<IRelewiseUserLocator, StorefrontRelewiseUserLocator>();
     builder.Services.AddTransient<RelewiseCommerceTracker>();
     builder.Services.AddTransient<RelewiseOrderLineIds>();
+    builder.Services.AddTransient<CollectionBrandMapper>();
+    builder.Services.AddSingleton<CommerceVariantUpdates>();
     builder.Services.AddAsyncValueConverter<TextAreaPropertyValueConverter>();
     builder.Services.AddAsyncValueConverter<CommerceMediaConverter>();
     umbraco.AddRelewise(options =>
@@ -68,6 +70,15 @@ if (relewiseConfigured)
                 variant.MapData("shortDescription");
                 variant.Map(entity => entity.SalesPrice, "price", price => price.UseConverter<CommercePriceConverter>());
             });
+        });
+        CommerceVariantUpdates.MapMultiVariantProduct(options, product =>
+        {
+            product.UseMapper<CommerceVariantMapper>();
+            product.AdditionalCategoriesFrom("categories");
+            product.MapData("sku");
+            product.MapData("shortDescription");
+            product.MapData("longDescription");
+            product.MapData("images");
         });
         options.MapProductCategory(CategoryPage.ModelTypeAlias, category =>
         {
@@ -102,6 +113,7 @@ if (relewiseConfigured)
             search.DefaultPublishedContentProviderAlias = "relewise-products";
         });
     });
+    CommerceVariantUpdates.ConfigureTracker(builder.Services);
 }
 
 umbraco.Build();

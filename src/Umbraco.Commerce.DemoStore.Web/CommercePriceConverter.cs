@@ -35,7 +35,7 @@ internal sealed class CommercePriceConverter(ICurrencyService currencyService) :
         return new MultiCurrency(currencies.Select(currency => new Money(currency.Code, prices[currency.Id])).ToList());
     }
 
-    private static Dictionary<Guid, decimal> EffectivePrices(Dictionary<Guid, decimal> parent, PricePropertyValue? variant)
+    internal static Dictionary<Guid, decimal> EffectivePrices(Dictionary<Guid, decimal> parent, PricePropertyValue? variant)
     {
         var prices = new Dictionary<Guid, decimal>(parent);
         if (variant != null)
