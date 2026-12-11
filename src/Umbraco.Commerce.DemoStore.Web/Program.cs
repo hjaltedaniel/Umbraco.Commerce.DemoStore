@@ -1,15 +1,99 @@
 using Flurl.Http;
+using Relewise.Client.Extensions.DependencyInjection;
+using Relewise.Integrations.Umbraco;
+using Relewise.Integrations.Umbraco.PropertyValueConverters;
+using Relewise.Integrations.Umbraco.Search;
+using Umbraco.Cms.Core.Search;
+using Umbraco.Cms.Search.Provider.Examine.Services;
+using Umbraco.Commerce.Core.Events.Notification;
 using Umbraco.Commerce.DemoStore;
+using Umbraco.Commerce.DemoStore.Models;
+using Umbraco.Commerce.Extensions;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+var relewiseConfigured = builder.Configuration.GetSection("Relewise").Exists();
+builder.Services.AddScoped<StorefrontRecommendations>();
+builder.Services.AddKeyedTransient<ISearcher>("catalog-browsing", (services, _) =>
+    services.GetRequiredService<IExamineSearcher>());
 
-builder.CreateUmbracoBuilder()
+var umbraco = builder.CreateUmbracoBuilder()
     .AddBackOffice()
     .AddWebsite()
     .AddDeliveryApi()
-    .AddDemoStore()
-    .AddComposers()
-    .Build();
+    .AddDemoStore(commerce =>
+    {
+        if (relewiseConfigured)
+        {
+            commerce.WithNotificationEvent<OrderSavingNotification>().RegisterHandler<RelewiseCartTracking>();
+            commerce.WithNotificationEvent<OrderFinalizedNotification>().RegisterHandler<RelewiseOrderTracking>();
+        }
+    })
+    .AddComposers();
+
+if (relewiseConfigured)
+{
+    builder.Services.AddRelewise(options => options.ReadFromConfiguration(builder.Configuration));
+    builder.Services.AddSingleton<IRelewiseUserLocator, StorefrontRelewiseUserLocator>();
+    builder.Services.AddTransient<RelewiseCommerceTracker>();
+    builder.Services.AddTransient<RelewiseOrderLineIds>();
+    builder.Services.AddAsyncValueConverter<TextAreaPropertyValueConverter>();
+    builder.Services.AddAsyncValueConverter<CommerceMediaConverter>();
+    umbraco.AddRelewise(options =>
+    {
+        options.UseContentKeysAsIds = true;
+        options.MapProduct(ProductPage.ModelTypeAlias, product =>
+        {
+            product.UseMapper<CollectionBrandMapper>();
+            product.AdditionalCategoriesFrom("categories");
+            product.MapData("sku");
+            product.MapData("shortDescription");
+            product.MapData("longDescription");
+            product.MapData("images");
+            product.MapData("isGiftCard");
+            product.Map(entity => entity.SalesPrice, "price", price => price.UseConverter<CommercePriceConverter>());
+            product.VariantsFromChildren(ProductVariant.ModelTypeAlias, variant =>
+            {
+                variant.MapData("sku");
+                variant.MapData("shortDescription");
+                variant.Map(entity => entity.SalesPrice, "price", price => price.UseConverter<CommercePriceConverter>());
+            });
+        });
+        options.MapProductCategory(CategoryPage.ModelTypeAlias, category =>
+        {
+            category.MapData("description");
+            category.MapData("image");
+        });
+        options.MapBrand(CollectionPage.ModelTypeAlias, brand =>
+        {
+            brand.MapData("description");
+            brand.MapData("image");
+        });
+        options.MapContent(StandardPage.ModelTypeAlias, page => page.AutoMap());
+        options.ConfigureSearch(search =>
+        {
+            search.AddProductProvider("relewise-products");
+            search.AddProductProvider(ProductListingRequest.Provider, product =>
+            {
+                product.Map(entity => entity.Brand, ProductListingViewComponent.BrandField);
+                product.Map(entity => entity.CategoryPaths, ProductListingViewComponent.CategoryField);
+                product.Map(entity => entity.DisplayName, ProductListingViewComponent.NameField);
+                product.Map(entity => entity.SalesPrice, ProductListingViewComponent.PriceField);
+                product.ConfigureRequest((request, context) =>
+                {
+                    if (context.Services.GetRequiredService<IHttpContextAccessor>().HttpContext?
+                        .Features.Get<ListingCurrency>() is { } currency)
+                    {
+                        request.Currency = new Relewise.Client.DataTypes.Currency(currency.Code);
+                    }
+                });
+            });
+            search.AddContentProvider("relewise-content");
+            search.DefaultPublishedContentProviderAlias = "relewise-products";
+        });
+    });
+}
+
+umbraco.Build();
 
 WebApplication app = builder.Build();
 
@@ -47,6 +131,10 @@ app.UseUmbraco()
     {
         u.UseBackOffice();
         u.UseWebsite();
+        if (relewiseConfigured)
+        {
+            u.TrackEntityViews();
+        }
     })
     .WithEndpoints(u =>
     {

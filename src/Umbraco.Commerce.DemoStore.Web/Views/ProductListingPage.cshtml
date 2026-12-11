@@ -1,0 +1,35 @@
+@using Umbraco.Commerce.DemoStore
+@inherits UmbracoViewPage<Umbraco.Commerce.DemoStore.Models.IPage>
+@{
+    var fragment = ProductListingRequest.IsFragment(Context.Request);
+    Layout = fragment ? null : "Page.cshtml";
+    ProductListingRequest.SetResponseHeaders(Context);
+}
+
+@if (fragment)
+{
+    IgnoreBody();
+}
+else
+{
+    @RenderBody()
+    <p id="catalog-announcement" class="catalog-visually-hidden" role="status"></p>
+    <div id="catalog-refresh-error" class="catalog-refresh-error" hidden>
+        <span role="alert">The results could not be updated.</span>
+        <button type="button">Retry</button>
+    </div>
+}
+
+@await Component.InvokeAsync("ProductListing", new { currentPage = Model })
+
+@section sidebar {
+    <div id="catalog-sidebar"></div>
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/product-listing.css" asp-append-version="true" />
+}
+
+@section foot {
+    <script defer src="~/scripts/product-listing.js" asp-append-version="true"></script>
+}

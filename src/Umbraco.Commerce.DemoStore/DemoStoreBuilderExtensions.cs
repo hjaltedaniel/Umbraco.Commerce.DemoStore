@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Umbraco.Commerce.Core.Events.Notification;
 using Umbraco.Commerce.DemoStore.Web.Extractors;
 using Umbraco.Commerce.Cms.Extractors;
+using Umbraco.Commerce.Core;
 using Umbraco.Commerce.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Extensions;
@@ -12,6 +13,9 @@ namespace Umbraco.Commerce.DemoStore;
 public static class DemoStoreBuilderExtensions
 {
     public static IUmbracoBuilder AddDemoStore(this IUmbracoBuilder umbracoBuilder)
+        => umbracoBuilder.AddDemoStore(null);
+
+    public static IUmbracoBuilder AddDemoStore(this IUmbracoBuilder umbracoBuilder, Action<IUmbracoCommerceBuilder>? configureCommerce)
     {
         umbracoBuilder.AddUmbracoCommerce(v =>
         {
@@ -32,6 +36,7 @@ public static class DemoStoreBuilderExtensions
                     .RemoveHandler<SendGiftCardEmails>();
             }
 
+            configureCommerce?.Invoke(v);
         });
 
         return umbracoBuilder;

@@ -1,8 +1,12 @@
-﻿@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Commerce.DemoStore.Models.SearchPage>
+@inherits UmbracoViewPage<Umbraco.Commerce.DemoStore.Models.SearchPage>
 @{
-    Layout = "Page.cshtml";
+    Layout = "ProductListingPage.cshtml";
+    var term = Context.Request.Query["q"].ToString().Trim();
 }
 
-<h1 class="text-4xl font-heading leading-tight tracking-tight mt-6">Search results for "@(Context.Request.Query["q"])"</h1>
-
-@await Component.InvokeAsync("Search", new { currentPage = Model })
+<h1 id="catalog-search-heading" class="text-4xl font-heading leading-tight tracking-tight mt-6">@(term.Length == 0 ? "Search products" : $"Search results for “{term}”")</h1>
+<form action="@Model.Url()" method="get" class="@(term.Length == 0 ? "flex" : "hidden") mt-4 frm-secondary" role="search" aria-label="Product search">
+    <label for="catalog-search-term" class="catalog-visually-hidden">Search products</label>
+    <input id="catalog-search-term" class="flex-1 border p-3" type="search" name="q" placeholder="Search products" required data-live-search="page" />
+    <button type="submit" class="bg-gray-900 text-white px-4">Search</button>
+</form>

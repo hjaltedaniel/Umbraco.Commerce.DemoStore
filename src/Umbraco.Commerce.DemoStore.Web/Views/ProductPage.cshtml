@@ -134,6 +134,8 @@
     </div>
 </div>
 
+@await Component.InvokeAsync("ProductRecommendations", new { currentPage = Model })
+
 @{
     async Task RenderVariantsAsync(IProductPage product)
     {

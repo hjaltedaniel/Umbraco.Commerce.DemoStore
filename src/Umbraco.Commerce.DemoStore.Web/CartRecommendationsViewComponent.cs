@@ -1,0 +1,50 @@
+using Microsoft.AspNetCore.Mvc;
+using Relewise.Client;
+using Relewise.Client.Requests.Filters;
+using Relewise.Client.Requests.Recommendations;
+using Umbraco.Commerce.Core.Models;
+using Umbraco.Commerce.DemoStore.Models;
+
+namespace Umbraco.Commerce.DemoStore;
+
+public sealed class CartRecommendationsViewComponent(
+    IServiceProvider services,
+    StorefrontRecommendations recommendations) : ViewComponent
+{
+    public async Task<IViewComponentResult> InvokeAsync(CartPage currentPage, OrderReadOnly order)
+    {
+        if (order.OrderLines.Count == 0 || services.GetService<IRecommender>() is not { } recommender)
+        {
+            return Content(string.Empty);
+        }
+
+        HttpContext.Response.Headers.CacheControl = "private, no-store";
+        var orderLineIds = services.GetRequiredService<RelewiseOrderLineIds>();
+        var seeds = order.OrderLines.Select(orderLineIds.Resolve)
+            .DistinctBy(id => (id.ProductId, id.VariantId))
+            .ToArray();
+        var basketProductIds = seeds.Select(id => id.ProductId).ToHashSet(StringComparer.Ordinal);
+        var (user, language, currency) = await recommendations.GetRequestContextAsync(currentPage, order.CurrencyId);
+        var request = new PurchasedWithMultipleProductsRequest(language, currency, "Basket page", user, seeds)
+        {
+            Settings = new()
+            {
+                NumberOfRecommendations = StorefrontRecommendations.PlacementSize,
+                AllowFillIfNecessaryToReachNumberOfRecommendations = true
+            },
+            Filters = new FilterCollection(new ProductIdFilter(basketProductIds, negated: true))
+        };
+
+        var cancellationToken = HttpContext.RequestAborted;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+        var ids = await recommendations.RequestIdsAsync("basket", async () =>
+            (await recommender.RecommendAsync(request, timeout.Token))?.Recommendations?
+                .Select(result => result.ProductId)
+                .Where(id => !basketProductIds.Contains(id)), cancellationToken);
+        var products = await recommendations.ResolvePagesAsync<IProductPage>(ids, currentPage);
+
+        return View("~/Views/Partials/ProductRecommendationPlacements.cshtml",
+            new[] { new ProductRecommendationPlacement("You might also like", products) });
+    }
+}

@@ -1,0 +1,123 @@
+@using Umbraco.Commerce.DemoStore
+@inherits UmbracoViewPage<ProductListing>
+@{
+    var query = Model.Query;
+    var countText = Model.Total == 1 ? "1 product" : $"{Model.Total:N0} products";
+}
+
+<section id="catalog-listing" aria-label="Product listing">
+    @if (Model.Failed)
+    {
+        <div class="catalog-message">
+            <h2>Products could not be loaded</h2>
+            <a href="@query.Url(query.Page)" data-listing-link>Try again</a>
+        </div>
+    }
+    else if (!Model.IsSearch || query.Term.Length > 0)
+    {
+        var visibleFacets = Model.Facets.Where(facet => facet.Options.Any(option => option.Count > 0 || option.Selected)).ToArray();
+        <form id="catalog-form" method="get" action="@query.Path">
+            @if (Model.IsSearch)
+            {
+                <input type="hidden" name="q" value="@query.Term" />
+            }
+            @if (query.PageSize != 12)
+            {
+                <input type="hidden" name="ps" value="@query.PageSize" />
+            }
+
+            <div class="catalog-toolbar">
+                <p id="catalog-result-count" tabindex="-1">@countText</p>
+                <div class="catalog-sort">
+                    <label for="catalog-sort">Sort by</label>
+                    <select id="catalog-sort" name="sort">
+                        <option value="relevance" selected="@(query.Sort == "relevance")">Relevance</option>
+                        @if (Model.CanSortByPrice)
+                        {
+                            <option value="price-asc" selected="@(query.Sort == "price-asc")">Price low to high</option>
+                            <option value="price-desc" selected="@(query.Sort == "price-desc")">Price high to low</option>
+                        }
+                        <option value="name-asc" selected="@(query.Sort == "name-asc")">Name A–Z</option>
+                        <option value="name-desc" selected="@(query.Sort == "name-desc")">Name Z–A</option>
+                    </select>
+                    <button class="catalog-submit" type="submit">Apply</button>
+                </div>
+            </div>
+
+            <div class="catalog-body">
+                @if (visibleFacets.Length > 0)
+                {
+                    <details id="catalog-filters" class="catalog-filters" open>
+                        <summary id="catalog-filter-toggle">
+                            Filters
+                            @if (Model.HasFilters)
+                            {
+                                <span>(@visibleFacets.Sum(facet => facet.Options.Count(option => option.Selected)))</span>
+                            }
+                        </summary>
+                        @if (Model.HasFilters)
+                        {
+                            <a id="catalog-clear" class="catalog-clear" href="@query.Url(clearFilters: true)" data-listing-link>Clear filters</a>
+                        }
+                        @foreach (var facet in visibleFacets)
+                        {
+                            <fieldset>
+                                <legend>@facet.Label</legend>
+                                @foreach (var option in facet.Options.Where(option => option.Count > 0 || option.Selected))
+                                {
+                                    var id = $"catalog-{facet.Name}-{option.Value}";
+                                    <label class="catalog-option" for="@id">
+                                        <input type="checkbox" form="catalog-form" name="@facet.Name" id="@id" value="@option.Value" checked="@option.Selected" />
+                                        <span>@option.Label</span>
+                                        <span class="catalog-option-count">@option.Count</span>
+                                    </label>
+                                }
+                            </fieldset>
+                        }
+                        <button class="catalog-submit" type="submit" form="catalog-form">Apply filters</button>
+                    </details>
+                }
+
+                <div class="catalog-results">
+                    @if (Model.Products.Count > 0)
+                    {
+                        @await Html.PartialAsync("ProductList", Model.Products)
+                    }
+                    else
+                    {
+                        <div class="catalog-message">
+                            <h2>No products found</h2>
+                            @if (query.Page > 1 && Model.Total > 0)
+                            {
+                                <a href="@query.Url()" data-listing-link>Go to the first page</a>
+                            }
+                            else if (Model.HasFilters)
+                            {
+                                <p>Clear a filter to see more products.</p>
+                            }
+                            else if (Model.IsSearch)
+                            {
+                                <p>Try a different search term.</p>
+                            }
+                        </div>
+                    }
+
+                    @if (Model.TotalPages > 1 && query.Page <= Model.TotalPages)
+                    {
+                        <nav class="catalog-pages" aria-label="Product pages">
+                            @if (query.Page > 1)
+                            {
+                                <a href="@query.Url(query.Page - 1)" rel="prev" data-listing-link>Previous</a>
+                            }
+                            <span>Page @query.Page of @Model.TotalPages</span>
+                            @if (query.Page < Model.TotalPages)
+                            {
+                                <a href="@query.Url(query.Page + 1)" rel="next" data-listing-link>Next</a>
+                            }
+                        </nav>
+                    }
+                </div>
+            </div>
+        </form>
+    }
+</section>

@@ -1,0 +1,14 @@
+@model IReadOnlyList<Umbraco.Commerce.DemoStore.ProductRecommendationPlacement>
+
+@foreach (var placement in Model)
+{
+    if (placement.Products.Count == 0)
+    {
+        continue;
+    }
+
+    <section class="my-6" aria-label="@placement.Heading">
+        <h2 class="text-xl font-bold">@placement.Heading</h2>
+        @await Html.PartialAsync("ProductList", placement.Products)
+    </section>
+}

@@ -64,4 +64,41 @@
 
 })();
 
+(() => {
+    const onSearchPage = document.getElementById('catalog-search-heading');
+    const currentUrl = new URL(window.location.href);
+    for (const input of document.querySelectorAll('[data-live-search]')) {
+        const form = input.form;
+        if (!form.getAttribute('action')) continue;
 
+        const typingHash = `#search-typing-${input.dataset.liveSearch}`;
+        const resumed = currentUrl.hash === typingHash;
+        if (resumed) {
+            currentUrl.hash = '';
+            history.replaceState(history.state, '', currentUrl);
+            if (input.dataset.liveSearch === 'page') form.classList.replace('hidden', 'flex');
+            input.value = currentUrl.searchParams.get('q') ?? '';
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+        }
+        if (onSearchPage) continue;
+
+        let timer;
+        function scheduleSearch(event) {
+            clearTimeout(timer);
+            const term = input.value.trim();
+            if (event.isComposing || !term) return;
+
+            const url = new URL(form.action);
+            url.searchParams.set('q', term);
+            url.hash = typingHash;
+
+            timer = setTimeout(() => window.location.assign(url), 200);
+        }
+
+        input.addEventListener('input', scheduleSearch);
+        input.addEventListener('compositionend', scheduleSearch);
+        input.addEventListener('blur', () => clearTimeout(timer));
+        form.addEventListener('submit', () => clearTimeout(timer));
+    }
+})();

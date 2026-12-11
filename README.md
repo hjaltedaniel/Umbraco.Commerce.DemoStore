@@ -1,67 +1,52 @@
-# Umbraco Commerce Demo Store
+# Relewise × Umbraco Commerce Demo Store
 
-Welcome to the Umbraco Commerce Demo Store, an example webstore setup using Umbraco Commerce in [Umbraco](https://umbraco.com).
+This demo adds Relewise search, recommendations and behavioral tracking to [Umbraco's Commerce Demo Store](https://github.com/umbraco/Umbraco.Commerce.DemoStore). It uses the original Blendid tea shop, built on Umbraco CMS 19 and Umbraco Commerce 19.
 
-![Screenshot](assets/screenshot.png)
+## What to try
 
-> This is the demo for the latest version of Umbraco Commerce. Demos for older versions live on the `support/{major}.x` branches, for example [`support/17.x`](https://github.com/umbraco/Umbraco.Commerce.DemoStore/tree/support/17.x).
- 
-## About this Demo
+- **Search and browse.** Search for tea, then filter by brand, category or price. Category and brand pages use the same product listing, with relevance, name and price sorting.
+- **See recommendations in context.** Product pages show “Frequently bought together” and “Shoppers also viewed,” and the basket suggests complementary products. You can also add recommendation blocks to the home page in Umbraco. Results depend on the dataset and its behavioral history.
+- **Follow the tracking.** Relewise middleware tracks views of mapped entities. Umbraco Commerce notifications track basket changes and completed orders using the same Relewise visitor identity as search and recommendations.
 
-In this demo you will find a fully configured basic webstore using Umbraco Commerce on Umbraco. The store is based around a fictitious tea retailer called Blendid which lists a variety of teas from multiple companies and also displays them in categories. Where products have multiple pricing options, variant nodes are used to provide buying options for those particular product choices.
+## Run locally
 
-The site also showcases a basic shopping cart setup with cart management features via the Umbraco Commerce API as well as a checkout flow following all the main steps required for a Umbraco Commerce order entity. On checkout, there will also be examples of order confirmation emails that will be sent (**TIP** Use something like [Papercut](https://github.com/ChangemakerStudios/Papercut) to capture these without them needing to be actually sent).
+You'll need the .NET 11 SDK. For the Relewise experience, you'll also need a Relewise dataset ID, an API key and a server URL. Use a demo dataset because the site exports the catalogue and sends activity to the configured dataset.
 
-In the back office you'll find a suggested content structure for a working Umbraco Commerce webstore and you'll also be able to browse the store setup and example orders in the settings and commerce sections respectively.
-
-## System Requirements
-
-To get started with the Umbraco Commerce demo store you will need:
-
-* .NET SDK 10.0.100 or newer.
-* Optionally, an IDE such as Visual Studio, Visual Studio Code or JetBrains Rider. You can also run the site from the command line.
-
-This demo store supports two database editions. By default it uses a `sqlite` database, but it also comes with a `.\db\UmbracoCommerceDemoStore_v19.0.0-beta.1.bacpac` file which is exported from a SQL Server 2022.
-
-`sqlite` edition is fine if you just want to look around the store, but if you want to mess around, SQL Server edition is less likely to lock up when things go wrong.
-
-## Getting Started
-
-Clone or download this repository locally (it includes all the files you will need including a fully configured SQLite database)
-
-````
-git clone https://github.com/umbraco/Umbraco.Commerce.DemoStore.git
-````
-
-Once you have all the files downloaded you can open the `Umbraco.Commerce.DemoStore.sln` solution file in the root of the repository in Visual Studio. Make sure the `Umbraco.Commerce.DemoStore.Web` project is the startup project by right clicking the project in the Solution Explorer and choosing `Set as StartUp Project`, and then press `Ctrl + F5` to launch the site.
-
-To run it from the command line instead:
-
-````
+```sh
+git clone https://github.com/hjaltedaniel/Umbraco.Commerce.DemoStore.git
+cd Umbraco.Commerce.DemoStore
+dotnet user-secrets set "Relewise:DatasetId" "<dataset-id>" --project src/Umbraco.Commerce.DemoStore.Web
+dotnet user-secrets set "Relewise:ApiKey" "<api-key>" --project src/Umbraco.Commerce.DemoStore.Web
+dotnet user-secrets set "Relewise:ServerUrl" "<server-url>" --project src/Umbraco.Commerce.DemoStore.Web
 dotnet run --project src/Umbraco.Commerce.DemoStore.Web
-````
-
-The site then runs at `https://localhost:44322`.
-
-*Optional* - Import `.\db\UmbracoCommerceDemoStore_v19.0.0-beta.1.bacpac` using Data-tier application (or `sqlpackage /a:Import`) and update `ConnectionStrings` in `appsettings.json` to be similar like this:
-```json
-  "ConnectionStrings": {
-    "umbracoDbDSN": "Server=.;Database=UmbracoCommerceDemoStore_v19.0.0-beta.1;User Id={your_db_username};Password={your_db_password};TrustServerCertificate=true;",
-    "umbracoDbDSN_ProviderName": "Microsoft.Data.SqlClient"
-  }
 ```
 
-If the database is older than the packages the site uses, it upgrades the database automatically the first time it runs.
+Open [the local storefront](https://localhost:44322). The repo ships with a SQLite demo database. The site also runs with Examine search if you skip the three Relewise settings.
 
-To log in to the back office, use these credentials:
+To populate a fresh Relewise dataset, sign into the [local Umbraco backoffice](https://localhost:44322/umbraco) with the bundled demo account, `admin@example.com` / `password1234`. Open **Settings → Relewise Dashboard** and run a full export. Once the entities are in Relewise, try a search or open a category page.
 
-* **Email** `admin@example.com`
-* **Password** `password1234`
+### Add home page recommendation blocks
 
+The bundled database is the upstream demo seed. To enable the optional home page placements in your own copy:
+
+1. In **Settings**, create a **Recommendation** element type with the alias `recommendation`. Add a **Type** property (`type`) using a single-select dropdown with these choices: Popular Products, Popular Product Categories, Popular Search Terms, Popular Content and Popular Brands.
+2. Add a **Take** property (`take`) using a slider from 1 to 10.
+3. Add a **Recommendations** property (`recommendations`) to the **Home Page** document type. Use a Block List that allows the **Recommendation** element.
+4. In **Content**, add the blocks you want to the home page and publish it. For example, add **Popular Products** and **Popular Brands** with three results each.
+
+## Where the integration lives
+
+| Area | Start here |
+| --- | --- |
+| Entity mapping and search provider registration | [Program.cs](src/Umbraco.Commerce.DemoStore.Web/Program.cs) maps products, variants, brands, categories and content, then registers the Relewise search providers. |
+| Search and product listings | [ProductListingViewComponent.cs](src/Umbraco.Commerce.DemoStore.Web/ProductListingViewComponent.cs) builds the filters, facets and sort order. |
+| Commerce events and visitor identity | [RelewiseCommerceTracking.cs](src/Umbraco.Commerce.DemoStore.Web/RelewiseCommerceTracking.cs) sends basket and order events. [StorefrontRelewiseUserLocator.cs](src/Umbraco.Commerce.DemoStore.Web/StorefrontRelewiseUserLocator.cs) resolves the visitor. |
+| Recommendation placements | Start with the [home](src/Umbraco.Commerce.DemoStore.Web/HomeRecommendationsViewComponent.cs), [product](src/Umbraco.Commerce.DemoStore.Web/ProductRecommendationsViewComponent.cs) and [basket](src/Umbraco.Commerce.DemoStore.Web/CartRecommendationsViewComponent.cs) view components. |
+
+For the packages and integration guides, see [Relewise.Integrations.Umbraco](https://github.com/Relewise/relewise-integrations-umbraco). For the original checkout walkthrough and optional SQL Server setup, see the [upstream demo README](https://github.com/umbraco/Umbraco.Commerce.DemoStore/blob/b2bc11bc9a66396784cb9e80ba5a3114dcdc2c9f/README.md).
 
 ## License
 
 Copyright © 2023 Umbraco
 
-This demo store is [licensed under MIT](LICENSE.md). The core Umbraco Commerce product is licensed under Umbracos commercial license.
-
+This demo store is [licensed under MIT](LICENSE.md). The core Umbraco Commerce product is covered by Umbraco's commercial license.
