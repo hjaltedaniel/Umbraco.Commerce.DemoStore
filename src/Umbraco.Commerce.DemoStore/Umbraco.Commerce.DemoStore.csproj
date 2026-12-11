@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Umbraco.Cms.Web.Website" Version="19.0.0" />
     <PackageReference Include="Umbraco.Cms.Api.Delivery" Version="19.0.0" />
     <PackageReference Include="Umbraco.Commerce.Cms.Startup" Version="19.0.0" />

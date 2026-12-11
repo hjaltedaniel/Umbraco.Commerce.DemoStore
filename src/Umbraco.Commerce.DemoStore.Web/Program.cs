@@ -1,4 +1,6 @@
+using System.Net;
 using Flurl.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Relewise.Client.Extensions.DependencyInjection;
 using Relewise.Integrations.Umbraco;
 using Relewise.Integrations.Umbraco.PropertyValueConverters;
@@ -11,6 +13,15 @@ using Umbraco.Commerce.DemoStore.Models;
 using Umbraco.Commerce.Extensions;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+if (IPAddress.TryParse(builder.Configuration["Hosting:ReverseProxyAddress"], out var reverseProxyAddress))
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownProxies.Add(reverseProxyAddress);
+    });
+}
+
 var relewiseConfigured = builder.Configuration.GetSection("Relewise").Exists();
 builder.Services.AddScoped<StorefrontRecommendations>();
 builder.Services.AddKeyedTransient<ISearcher>("catalog-browsing", (services, _) =>
@@ -98,6 +109,11 @@ umbraco.Build();
 WebApplication app = builder.Build();
 
 await app.BootUmbracoAsync();
+
+if (reverseProxyAddress is not null)
+{
+    app.UseForwardedHeaders();
+}
 
 if (!app.Environment.IsDevelopment())
 {
