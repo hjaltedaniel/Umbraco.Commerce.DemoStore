@@ -21,17 +21,25 @@ To get started with the Umbraco Commerce demo store you will need:
 * .NET SDK 10.0.100 or newer.
 * Optionally, an IDE such as Visual Studio, Visual Studio Code or JetBrains Rider. You can also run the site from the command line.
 
-This demo store supports two database editions. By default it uses a `sqlite` database, but it also comes with a `.\db\UmbracoCommerceDemoStore_v19.0.0-beta.1.bacpac` file which is exported from a SQL Server 2022.
-
-`sqlite` edition is fine if you just want to look around the store, but if you want to mess around, SQL Server edition is less likely to lock up when things go wrong.
+Umbraco Engage 19 requires SQL Server for both Engage and the CMS. The bundled SQLite database cannot run the Engage migrations.
 
 ## Getting Started
 
-Clone or download this repository locally (it includes all the files you will need including a fully configured SQLite database)
+Clone or download this repository locally.
 
 ````
 git clone https://github.com/umbraco/Umbraco.Commerce.DemoStore.git
 ````
+
+Before starting the site, import `.\db\UmbracoCommerceDemoStore_v19.0.0-beta.1.bacpac` using Data-tier application (or `sqlpackage /a:Import`) and update `ConnectionStrings` in the web project’s ignored `appsettings.Development.json` with your local credentials.
+```json
+{
+  "ConnectionStrings": {
+    "umbracoDbDSN": "Server=.;Database=UmbracoCommerceDemoStore_v19.0.0-beta.1;User Id={your_db_username};Password={your_db_password};TrustServerCertificate=true;",
+    "umbracoDbDSN_ProviderName": "Microsoft.Data.SqlClient"
+  }
+}
+```
 
 Once you have all the files downloaded you can open the `Umbraco.Commerce.DemoStore.sln` solution file in the root of the repository in Visual Studio. Make sure the `Umbraco.Commerce.DemoStore.Web` project is the startup project by right clicking the project in the Solution Explorer and choosing `Set as StartUp Project`, and then press `Ctrl + F5` to launch the site.
 
@@ -42,14 +50,6 @@ dotnet run --project src/Umbraco.Commerce.DemoStore.Web
 ````
 
 The site then runs at `https://localhost:44322`.
-
-*Optional* - Import `.\db\UmbracoCommerceDemoStore_v19.0.0-beta.1.bacpac` using Data-tier application (or `sqlpackage /a:Import`) and update `ConnectionStrings` in `appsettings.json` to be similar like this:
-```json
-  "ConnectionStrings": {
-    "umbracoDbDSN": "Server=.;Database=UmbracoCommerceDemoStore_v19.0.0-beta.1;User Id={your_db_username};Password={your_db_password};TrustServerCertificate=true;",
-    "umbracoDbDSN_ProviderName": "Microsoft.Data.SqlClient"
-  }
-```
 
 If the database is older than the packages the site uses, it upgrades the database automatically the first time it runs.
 

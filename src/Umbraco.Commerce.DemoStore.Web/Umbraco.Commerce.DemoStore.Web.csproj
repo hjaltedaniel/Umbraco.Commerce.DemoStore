@@ -14,6 +14,7 @@
         <PackageReference Include="Relewise.Integrations.Umbraco.Commerce" Version="19.1.0" />
         <PackageReference Include="Umbraco.Cms" Version="19.0.0" />
         <PackageReference Include="Umbraco.Commerce" Version="19.0.0" />
+        <PackageReference Include="Umbraco.Engage" Version="19.0.0" />
     </ItemGroup>
 
     <ItemGroup>
