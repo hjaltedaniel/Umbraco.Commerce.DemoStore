@@ -2,44 +2,37 @@ using Relewise.Client;
 using Relewise.Client.DataTypes;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Engage.Infrastructure.Analytics.Collection.Visitor;
 
 namespace Umbraco.Commerce.DemoStore;
 
 internal sealed class RelewiseMemberLoginHandler(
     IHttpContextAccessor httpContextAccessor,
+    IAnalyticsVisitorExternalIdHandler visitors,
     ITracker tracker,
     ILogger<RelewiseMemberLoginHandler> logger) : INotificationAsyncHandler<MemberLoginSuccessNotification>
 {
     public async Task HandleAsync(MemberLoginSuccessNotification notification, CancellationToken cancellationToken)
     {
-        const string cookie = StorefrontRelewiseUserLocator.CookieName;
         if (notification.MemberKey is not { } memberKey ||
             httpContextAccessor.HttpContext is not { } context ||
-            context.Response.HasStarted ||
-            context.Items.ContainsKey(typeof(RelewiseMemberLoginHandler)) ||
-            !Guid.TryParseExact(context.Request.Cookies[cookie], "N", out var temporaryId))
+            context.Items.ContainsKey(typeof(StorefrontRelewiseUserLocator)))
         {
             return;
         }
 
         var authenticatedId = memberKey.ToString("D");
-        context.Items[typeof(RelewiseMemberLoginHandler)] = true;
-        context.Items[cookie] = User.ByAuthenticatedId(authenticatedId);
-
-        // Retire this guest ID so it cannot be linked to a different account on a shared browser.
-        context.Response.Cookies.Delete(cookie, new CookieOptions
+        context.Items[typeof(StorefrontRelewiseUserLocator)] = User.ByAuthenticatedId(authenticatedId);
+        if (StorefrontRelewiseUserLocator.TemporaryId(visitors.GetExternalId(context)) is not { } temporaryId)
         {
-            Path = StorefrontRelewiseUserLocator.CookiePath(context),
-            Secure = context.Request.IsHttps,
-            HttpOnly = true,
-            SameSite = SameSiteMode.Lax
-        });
+            return;
+        }
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(2));
         try
         {
-            var user = User.ByAuthenticatedId(authenticatedId, temporaryId.ToString("N"));
+            var user = User.ByAuthenticatedId(authenticatedId, temporaryId);
             await tracker.TrackAsync(new UserUpdate(user), timeout.Token).WaitAsync(timeout.Token);
         }
         catch (Exception exception)

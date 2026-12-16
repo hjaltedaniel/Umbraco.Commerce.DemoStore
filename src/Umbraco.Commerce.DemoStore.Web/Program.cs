@@ -29,6 +29,7 @@ if (relewiseConfigured)
     builder.Services.AddRelewise(options => options.ReadFromConfiguration(builder.Configuration));
     builder.Services.AddScoped<IRelewiseUserLocator, StorefrontRelewiseUserLocator>();
     builder.Services.AddTransient<INotificationAsyncHandler<MemberLoginSuccessNotification>, RelewiseMemberLoginHandler>();
+    builder.Services.AddTransient<INotificationAsyncHandler<MemberLogoutSuccessNotification>, RelewiseMemberLogoutHandler>();
     builder.Services.AddTransient<CollectionBrandMapper>();
     builder.Services.AddAsyncValueConverter<TextAreaPropertyValueConverter>();
     builder.Services.AddAsyncValueConverter<CommerceMediaConverter>();
