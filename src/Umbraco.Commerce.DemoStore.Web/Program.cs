@@ -1,15 +1,74 @@
 using Flurl.Http;
+using Relewise.Client.Extensions.DependencyInjection;
+using Relewise.Integrations.Umbraco;
+using Relewise.Integrations.Umbraco.Commerce;
+using Relewise.Integrations.Umbraco.PropertyValueConverters;
+using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Notifications;
 using Umbraco.Commerce.DemoStore;
+using Umbraco.Commerce.DemoStore.Models;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-builder.CreateUmbracoBuilder()
+var relewiseConfigured = builder.Configuration.GetSection("Relewise").Exists();
+var umbraco = builder.CreateUmbracoBuilder()
     .AddBackOffice()
     .AddWebsite()
     .AddDeliveryApi()
-    .AddDemoStore()
-    .AddComposers()
-    .Build();
+    .AddDemoStore(commerce =>
+    {
+        if (relewiseConfigured)
+        {
+            commerce.AddRelewiseTracking();
+        }
+    })
+    .AddComposers();
+
+if (relewiseConfigured)
+{
+    builder.Services.AddRelewise(options => options.ReadFromConfiguration(builder.Configuration));
+    builder.Services.AddScoped<IRelewiseUserLocator, StorefrontRelewiseUserLocator>();
+    builder.Services.AddTransient<INotificationAsyncHandler<MemberLoginSuccessNotification>, RelewiseMemberLoginHandler>();
+    builder.Services.AddTransient<CollectionBrandMapper>();
+    builder.Services.AddAsyncValueConverter<TextAreaPropertyValueConverter>();
+    builder.Services.AddAsyncValueConverter<CommerceMediaConverter>();
+    umbraco.AddRelewise(options =>
+    {
+        options.UseContentKeysAsIds = true;
+        options.MapProduct(ProductPage.ModelTypeAlias, product =>
+        {
+            product.MapCommerceFields(useLowestVariantPrice: true);
+            product.UseMapper<CollectionBrandMapper>();
+            product.AdditionalCategoriesFrom("categories");
+            product.MapData("shortDescription");
+            product.MapData("longDescription");
+            product.MapData("images");
+            product.VariantsFromChildren(ProductVariant.ModelTypeAlias, variant => variant.MapData("shortDescription"));
+        });
+        options.MapProduct(MultiVariantProductPage.ModelTypeAlias, product =>
+        {
+            product.MapCommerceFields(useLowestVariantPrice: true);
+            product.VariantsFromProperty("variants");
+            product.UseMapper<CollectionBrandMapper>();
+            product.AdditionalCategoriesFrom("categories");
+            product.MapData("shortDescription");
+            product.MapData("longDescription");
+            product.MapData("images");
+        });
+        options.MapProductCategory(CategoryPage.ModelTypeAlias, category =>
+        {
+            category.MapData("description");
+            category.MapData("image");
+        });
+        options.MapBrand(CollectionPage.ModelTypeAlias, brand =>
+        {
+            brand.MapData("description");
+            brand.MapData("image");
+        });
+    });
+}
+
+umbraco.Build();
 
 WebApplication app = builder.Build();
 
