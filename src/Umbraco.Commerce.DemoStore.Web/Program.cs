@@ -7,6 +7,7 @@ using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Commerce.DemoStore;
 using Umbraco.Commerce.DemoStore.Models;
+using Umbraco.Engage.Infrastructure.Events;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -30,6 +31,7 @@ if (relewiseConfigured)
     builder.Services.AddScoped<IRelewiseUserLocator, StorefrontRelewiseUserLocator>();
     builder.Services.AddTransient<INotificationAsyncHandler<MemberLoginSuccessNotification>, RelewiseMemberLoginHandler>();
     builder.Services.AddTransient<INotificationAsyncHandler<MemberLogoutSuccessNotification>, RelewiseMemberLogoutHandler>();
+    builder.Services.AddSingleton<EngageProfileSync>();
     builder.Services.AddTransient<CollectionBrandMapper>();
     builder.Services.AddAsyncValueConverter<TextAreaPropertyValueConverter>();
     builder.Services.AddAsyncValueConverter<CommerceMediaConverter>();
@@ -74,6 +76,13 @@ umbraco.Build();
 WebApplication app = builder.Build();
 
 await app.BootUmbracoAsync();
+
+if (relewiseConfigured)
+{
+    var profileSync = app.Services.GetRequiredService<EngageProfileSync>();
+    SystemEventService.Register(profileSync);
+    app.Lifetime.ApplicationStopped.Register(() => SystemEventService.Unregister(profileSync));
+}
 
 if (!app.Environment.IsDevelopment())
 {
