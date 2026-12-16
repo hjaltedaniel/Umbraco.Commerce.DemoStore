@@ -106,6 +106,10 @@ app.UseUmbraco()
     {
         u.UseBackOffice();
         u.UseWebsite();
+        if (relewiseConfigured)
+        {
+            u.TrackEntityViews();
+        }
     })
     .WithEndpoints(u =>
     {
