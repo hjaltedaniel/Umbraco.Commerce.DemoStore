@@ -99,6 +99,8 @@
             </tfoot>
         </table>
     }
+
+    @await Component.InvokeAsync("CartRecommendations", new { currentPage = Model, order })
 }
 else
 {

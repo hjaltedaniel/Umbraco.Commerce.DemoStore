@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Commerce.DemoStore.Models;
+using Umbraco.Extensions;
 
 namespace Umbraco.Commerce.DemoStore.Web.ViewComponents;
 
@@ -9,9 +10,9 @@ public class FeaturedProductsViewComponent : ViewComponent
 {
     public IViewComponentResult Invoke(IPublishedContent currentPage)
     {
-        var featuredProducts = currentPage.GetHomePage()
-            .FeaturedProducts!.OfType<IProductPage>();
+        var featuredProducts = currentPage.GetHomePage()?
+            .Value<IEnumerable<IPublishedContent>>("featuredProducts") ?? [];
 
-        return View("ProductList", featuredProducts);
+        return View("ProductList", featuredProducts.OfType<IProductPage>());
     }
 }

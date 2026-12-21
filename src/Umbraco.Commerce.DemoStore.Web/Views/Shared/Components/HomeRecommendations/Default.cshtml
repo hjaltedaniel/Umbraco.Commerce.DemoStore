@@ -1,0 +1,30 @@
+@model IReadOnlyList<Umbraco.Commerce.DemoStore.HomeRecommendationPlacement>
+
+@foreach (var placement in Model)
+{
+    if (placement.Pages is { Count: > 0 } pages)
+    {
+        @await Html.PartialAsync("RecommendationGroups", (placement.Heading, pages))
+    }
+    else if (placement.Products is { Count: > 0 } products)
+    {
+        <section class="mb-10" aria-label="@placement.Heading">
+            <h2 class="text-xl font-bold">@placement.Heading</h2>
+            @await Html.PartialAsync("ProductList", products)
+        </section>
+    }
+    else if (placement.SearchLinks is { Count: > 0 } links)
+    {
+        <section class="mb-10" aria-label="@placement.Heading">
+            <h2 class="text-xl font-bold">@placement.Heading</h2>
+            <ul class="flex flex-wrap -mx-3">
+                @foreach (var (text, url) in links)
+                {
+                    <li class="px-3 mt-4">
+                        <a href="@url" class="block border p-3 hover:text-teal-400">@text</a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+}

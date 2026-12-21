@@ -1,0 +1,9 @@
+**
+!src/
+!src/**
+**/bin/
+**/obj/
+**/umbraco/
+**/appsettings.Development.json
+**/appsettings.Production.json
+**/.DS_Store

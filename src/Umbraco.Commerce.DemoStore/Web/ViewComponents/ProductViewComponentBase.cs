@@ -14,19 +14,13 @@ using Umbraco.Commerce.DemoStore.Models;
 namespace Umbraco.Commerce.DemoStore.Web.ViewComponents;
 
 public abstract class ProductViewComponentBase(
-    ISearcherResolver searcherResolver,
+    ISearcher searcher,
     IPublishedContentCache publishedContentCache,
     IContentTypeService contentTypeService)
     : ViewComponent
 {
     protected async Task<PagedResult<IProductPage>> GetPagedProductsAsync(Guid? collectionKey, Guid? categoryKey, int page, int pageSize)
     {
-        ISearcher? searcher = searcherResolver.GetSearcher(Constants.Search.IndexAliases.PublishedContent);
-        if (searcher == null)
-        {
-            return new PagedResult<IProductPage>(0, page, pageSize);
-        }
-
         var productTypeKeys = new[] { ProductPage.ModelTypeAlias, MultiVariantProductPage.ModelTypeAlias }
             .Select(x => contentTypeService.Get(x)?.Key.ToString("D"))
             .OfType<string>()

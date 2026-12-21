@@ -1,19 +1,122 @@
+using System.Net;
 using Flurl.Http;
+using Microsoft.AspNetCore.HttpOverrides;
+using Relewise.Client.Extensions.DependencyInjection;
+using Relewise.Integrations.Umbraco;
+using Relewise.Integrations.Umbraco.Commerce;
+using Relewise.Integrations.Umbraco.PropertyValueConverters;
+using Relewise.Integrations.Umbraco.Search;
+using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Search;
+using Umbraco.Cms.Search.Provider.Examine.Services;
 using Umbraco.Commerce.DemoStore;
+using Umbraco.Commerce.DemoStore.Models;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+if (IPAddress.TryParse(builder.Configuration["Hosting:ReverseProxyAddress"], out var reverseProxyAddress))
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownProxies.Add(reverseProxyAddress);
+    });
+}
 
-builder.CreateUmbracoBuilder()
+var relewiseConfigured = builder.Configuration.GetSection("Relewise").Exists();
+builder.Services.AddScoped<StorefrontRecommendations>();
+builder.Services.AddKeyedTransient<ISearcher>("catalog-browsing", (services, _) =>
+    services.GetRequiredService<IExamineSearcher>());
+
+var umbraco = builder.CreateUmbracoBuilder()
     .AddBackOffice()
     .AddWebsite()
     .AddDeliveryApi()
-    .AddDemoStore()
-    .AddComposers()
-    .Build();
+    .AddDemoStore(commerce =>
+    {
+        if (relewiseConfigured)
+        {
+            commerce.AddRelewiseTracking();
+        }
+    })
+    .AddComposers();
+
+if (relewiseConfigured)
+{
+    builder.Services.AddRelewise(options => options.ReadFromConfiguration(builder.Configuration));
+    builder.Services.AddScoped<IRelewiseUserLocator, StorefrontRelewiseUserLocator>();
+    builder.Services.AddTransient<INotificationAsyncHandler<MemberLoginSuccessNotification>, RelewiseMemberLoginHandler>();
+    builder.Services.AddTransient<CollectionBrandMapper>();
+    builder.Services.AddAsyncValueConverter<TextAreaPropertyValueConverter>();
+    builder.Services.AddAsyncValueConverter<CommerceMediaConverter>();
+    umbraco.AddRelewise(options =>
+    {
+        options.UseContentKeysAsIds = true;
+        options.MapProduct(ProductPage.ModelTypeAlias, product =>
+        {
+            product.MapCommerceFields(useLowestVariantPrice: true);
+            product.UseMapper<CollectionBrandMapper>();
+            product.AdditionalCategoriesFrom("categories");
+            product.MapData("shortDescription");
+            product.MapData("longDescription");
+            product.MapData("images");
+            product.VariantsFromChildren(ProductVariant.ModelTypeAlias, variant => variant.MapData("shortDescription"));
+        });
+        options.MapProduct(MultiVariantProductPage.ModelTypeAlias, product =>
+        {
+            product.MapCommerceFields(useLowestVariantPrice: true);
+            product.VariantsFromProperty("variants");
+            product.UseMapper<CollectionBrandMapper>();
+            product.AdditionalCategoriesFrom("categories");
+            product.MapData("shortDescription");
+            product.MapData("longDescription");
+            product.MapData("images");
+        });
+        options.MapProductCategory(CategoryPage.ModelTypeAlias, category =>
+        {
+            category.MapData("description");
+            category.MapData("image");
+        });
+        options.MapBrand(CollectionPage.ModelTypeAlias, brand =>
+        {
+            brand.MapData("description");
+            brand.MapData("image");
+        });
+        options.MapContent(StandardPage.ModelTypeAlias, page => page.AutoMap());
+        options.ConfigureSearch(search =>
+        {
+            search.AddProductProvider("relewise-products");
+            search.AddProductProvider(ProductListingRequest.Provider, product =>
+            {
+                product.Map(entity => entity.Brand, ProductListingViewComponent.BrandField);
+                product.Map(entity => entity.CategoryPaths, ProductListingViewComponent.CategoryField);
+                product.Map(entity => entity.DisplayName, ProductListingViewComponent.NameField);
+                product.Map(entity => entity.SalesPrice, ProductListingViewComponent.PriceField);
+                product.ConfigureRequest((request, context) =>
+                {
+                    if (context.Services.GetRequiredService<IHttpContextAccessor>().HttpContext?
+                        .Features.Get<ListingCurrency>() is { } currency)
+                    {
+                        request.Currency = new Relewise.Client.DataTypes.Currency(currency.Code);
+                    }
+                });
+            });
+            search.AddContentProvider("relewise-content");
+            search.DefaultPublishedContentProviderAlias = "relewise-products";
+        });
+    });
+}
+
+umbraco.Build();
 
 WebApplication app = builder.Build();
 
 await app.BootUmbracoAsync();
+
+if (reverseProxyAddress is not null)
+{
+    app.UseForwardedHeaders();
+}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -47,6 +150,10 @@ app.UseUmbraco()
     {
         u.UseBackOffice();
         u.UseWebsite();
+        if (relewiseConfigured)
+        {
+            u.TrackEntityViews();
+        }
     })
     .WithEndpoints(u =>
     {

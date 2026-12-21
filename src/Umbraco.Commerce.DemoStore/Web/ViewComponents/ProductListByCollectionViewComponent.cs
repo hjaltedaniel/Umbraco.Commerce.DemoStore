@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Search;
 using Umbraco.Cms.Core.Services;
@@ -8,10 +9,10 @@ namespace Umbraco.Commerce.DemoStore.Web.ViewComponents;
 
 [ViewComponent]
 public class ProductListByCollectionViewComponent(
-    ISearcherResolver searcherResolver,
+    [FromKeyedServices("catalog-browsing")] ISearcher searcher,
     IPublishedContentCache publishedContentCache,
     IContentTypeService contentTypeService)
-    : ProductViewComponentBase(searcherResolver, publishedContentCache, contentTypeService)
+    : ProductViewComponentBase(searcher, publishedContentCache, contentTypeService)
 {
     public async Task<IViewComponentResult> InvokeAsync(Guid collectionKey)
     {
