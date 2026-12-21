@@ -1,0 +1,23 @@
+{
+  "name": "Relewise Engage",
+  "extensions": [
+    {
+      "type": "engageExternalDataComponent",
+      "alias": "Relewise.Engage.Interests",
+      "name": "Relewise interests",
+      "element": "/App_Plugins/RelewiseEngage/profile.js"
+    },
+    {
+      "type": "engageSegmentRule",
+      "alias": "Relewise.Engage.CategoryInterest",
+      "name": "Relewise Category Interest",
+      "element": "/App_Plugins/RelewiseEngage/rule.js",
+      "meta": {
+        "name": "Relewise · Category Interest",
+        "type": "RelewiseCategoryInterest",
+        "icon": "icon-tags",
+        "config": { "CategoryIds": [], "MinimumOccurrences": 1, "Days": 30 }
+      }
+    }
+  ]
+}

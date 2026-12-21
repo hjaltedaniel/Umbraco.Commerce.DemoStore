@@ -13,6 +13,7 @@ using Umbraco.Cms.Search.Provider.Examine.Services;
 using Umbraco.Commerce.DemoStore;
 using Umbraco.Commerce.DemoStore.Models;
 using Umbraco.Engage.Infrastructure.Events;
+using Umbraco.Engage.Infrastructure.Personalization.Segments.Rules;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 if (IPAddress.TryParse(builder.Configuration["Hosting:ReverseProxyAddress"], out var reverseProxyAddress))
@@ -56,6 +57,13 @@ var umbraco = builder.CreateUmbracoBuilder()
         }
     })
     .AddComposers();
+
+if (useEngage)
+{
+    builder.Services.AddSingleton<TriggerStore>();
+    builder.Services.AddSingleton<INotificationAsyncHandler<CategoryInterestReceived>>(s => s.GetRequiredService<TriggerStore>());
+    builder.Services.AddTransient<ISegmentRuleFactory, CategoryInterestRuleFactory>();
+}
 
 if (relewiseConfigured)
 {
@@ -139,6 +147,13 @@ if (seedEngage)
     using var scope = app.Services.CreateScope();
     EngageSeed.Apply(scope.ServiceProvider, builder.Configuration);
     return;
+}
+
+if (useEngage)
+{
+    await app.Services.GetRequiredService<TriggerStore>().InitializeAsync();
+    app.MapPost("/api/relewise/triggers", TriggerEndpoint.Receive)
+        .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(1_048_576));
 }
 
 if (relewiseConfigured && useEngage)
