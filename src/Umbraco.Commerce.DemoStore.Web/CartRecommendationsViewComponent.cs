@@ -12,7 +12,7 @@ public sealed class CartRecommendationsViewComponent(
     IServiceProvider services,
     StorefrontRecommendations recommendations) : ViewComponent
 {
-    public async Task<IViewComponentResult> InvokeAsync(CartPage currentPage, OrderReadOnly order)
+    public async Task<IViewComponentResult> InvokeAsync(CartPage currentPage, OrderReadOnly order, Guid? pack = null)
     {
         if (order.OrderLines.Count == 0 || services.GetService<IRecommender>() is not { } recommender)
         {
@@ -26,24 +26,35 @@ public sealed class CartRecommendationsViewComponent(
             .ToArray();
         var basketProductIds = seeds.Select(id => id.ProductId).ToHashSet(StringComparer.Ordinal);
         var (user, language, currency) = await recommendations.GetRequestContextAsync(currentPage, order.CurrencyId);
-        var request = new PurchasedWithMultipleProductsRequest(language, currency, "Basket page", user, seeds)
+        ProductRecommendationRequest request;
+        if (pack.HasValue)
         {
-            Settings = new()
-            {
-                NumberOfRecommendations = StorefrontRecommendations.PlacementSize,
-                AllowFillIfNecessaryToReachNumberOfRecommendations = true
-            },
-            Filters = new FilterCollection(new ProductIdFilter(basketProductIds, negated: true))
+            var line = order.OrderLines.FirstOrDefault(l => l.ProductReference == pack.Value.ToString());
+            if (line == null) return Content(string.Empty);
+            request = new PurchasedWithProductRequest(language, currency, "Add to basket powerstep", user,
+                orderLineIds.Resolve(line));
+        }
+        else
+        {
+            request = new PurchasedWithMultipleProductsRequest(language, currency, "Basket page", user, seeds);
+        }
+        request.Settings = new()
+        {
+            NumberOfRecommendations = StorefrontRecommendations.PlacementSize,
+            AllowFillIfNecessaryToReachNumberOfRecommendations = true
         };
+        request.Filters = new FilterCollection(new ProductIdFilter(basketProductIds, negated: true));
 
         var cancellationToken = HttpContext.RequestAborted;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(2));
-        var ids = await recommendations.RequestIdsAsync("basket", async () =>
+        var ids = await recommendations.RequestIdsAsync(pack.HasValue ? "powerstep" : "basket", async () =>
             (await recommender.RecommendAsync(request, timeout.Token))?.Recommendations?
                 .Select(result => result.ProductId)
                 .Where(id => !basketProductIds.Contains(id)), cancellationToken);
         var products = await recommendations.ResolvePagesAsync<IProductPage>(ids, currentPage);
+
+        if (pack.HasValue) return View("~/Views/Partials/Powerstep.cshtml", products);
 
         return View("~/Views/Partials/ProductRecommendationPlacements.cshtml",
             new[] { new ProductRecommendationPlacement("You might also like", products) });

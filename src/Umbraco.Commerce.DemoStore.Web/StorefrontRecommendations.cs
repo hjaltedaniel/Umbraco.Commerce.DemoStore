@@ -1,9 +1,14 @@
 using System.Globalization;
+using Relewise.Client;
 using Relewise.Client.DataTypes;
+using Relewise.Client.Requests.Conditions;
+using Relewise.Client.Requests.Filters;
+using Relewise.Client.Requests.Recommendations;
 using Relewise.Integrations.Umbraco;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Commerce.Core.Services;
+using Umbraco.Commerce.DemoStore.Models;
 using Umbraco.Extensions;
 
 namespace Umbraco.Commerce.DemoStore;
@@ -28,6 +33,50 @@ public sealed class StorefrontRecommendations(
             ? new Currency(storeCurrency.Code)
             : Currency.Undefined;
         return (user, language, currency);
+    }
+
+    internal async Task<Dictionary<string, ProductPage>> GetFlightAsync(
+        HomePage home, string[] notes, HttpContext http)
+    {
+        var picks = new Dictionary<string, ProductPage>();
+        if (notes.Length == 0 || services.GetService<IRecommender>() is not { } recommender)
+        {
+            return picks;
+        }
+
+        http.Response.Headers.CacheControl = "private, no-store";
+        var (user, language, currency) = await GetRequestContextAsync(home);
+        var requests = notes.Select(note => new PersonalProductRecommendationRequest(
+            language, currency, $"Tasting Flight - {note}", user)
+        {
+            Settings = new() { NumberOfRecommendations = 5 },
+            Filters = new FilterCollection(new ProductDataFilter("tastingNotes", new ContainsCondition(note)))
+        }).ToArray();
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted);
+        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+        try
+        {
+            var batch = new ProductRecommendationRequestCollection(true, requests);
+            var result = await recommender.RecommendAsync(batch, timeout.Token);
+            foreach (var (note, response) in notes.Zip(result?.Responses ?? []))
+            {
+                var ids = response?.Recommendations?.Select(r => r.ProductId) ?? [];
+                var candidates = await ResolvePagesAsync<ProductPage>(ids, home, 5);
+                var tea = candidates.FirstOrDefault(candidate => TastingFlightProfiles.CanServe(candidate, note)
+                    && picks.Values.All(other => other.Key != candidate.Key));
+                if (tea != null)
+                {
+                    picks.Add(note, tea);
+                }
+            }
+        }
+        catch (Exception exception) when (!http.RequestAborted.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Could not load tasting flight recommendations.");
+        }
+
+        return picks;
     }
 
     internal async Task<IEnumerable<string>> RequestIdsAsync(string placement, Func<Task<IEnumerable<string>?>> recommend,

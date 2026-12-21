@@ -1,0 +1,49 @@
+@using Umbraco.Commerce.Core.Models
+@using Umbraco.Commerce.DemoStore
+@using Umbraco.Commerce.DemoStore.Models
+@using Umbraco.Commerce.Extensions
+@inject Umbraco.Commerce.Core.Api.IUmbracoCommerceApi Commerce
+@inherits UmbracoViewPage<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent>
+@{
+    var order = await Model.GetCurrentOrderAsync();
+    var countryId = order?.ShippingInfo.CountryId ?? Model.GetStore()?.DefaultCountryId;
+    if (countryId == null) return;
+    var currency = order?.CurrencyId ?? Model.GetStore()?.BaseCurrencyId;
+    var compact = Model is HomePage;
+    var methods = await Commerce.GetShippingMethodsAllowedInAsync(countryId.Value).ToListAsync();
+}
+<div class="tea-caption">
+    @if (!compact)
+    {
+        <p>Delivery to @((await Commerce.GetCountryAsync(countryId.Value))?.Name)</p>
+    }
+    <ul class="tea-rates">
+        @foreach (var method in methods)
+        {
+            var prices = (method.CalculationConfig as FixedRateShippingCalculationConfig)?.Prices;
+            var rate = prices?.Where(p => p.CurrencyId == currency && p.RegionId == null && (p.CountryId == null || p.CountryId == countryId))
+                .OrderByDescending(p => p.CountryId.HasValue).FirstOrDefault();
+            if (rate != null)
+            {
+                <li>@method.Name <strong>@(await new Amount(rate.Value, rate.CurrencyId).FormattedAsync())</strong></li>
+            }
+            else if (method.Alias == "pickup" && (method.CalculationConfig == null || prices?.Count == 0))
+            {
+                <li>Free pickup@(compact ? "" : " · Sheffield demo counter")</li>
+            }
+            else if (!compact)
+            {
+                var rates = order?.OrderLines.Count > 0 ? await method.TryCalculateRatesAsync() : default;
+                var estimate = rates.Success && rates.Result?.Count() == 1 ? rates.Result.First() : null;
+                @if (estimate != null)
+                {
+                    <li>@method.Name · Est. <strong>@(await new Amount(estimate.Value.WithTax, estimate.Value.CurrencyId).FormattedAsync())</strong> for this basket</li>
+                }
+                else
+                {
+                    <li>@method.Name · Based on your basket at checkout</li>
+                }
+            }
+        }
+    </ul>
+</div>

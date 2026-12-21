@@ -1,6 +1,26 @@
-﻿@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Commerce.DemoStore.Models.HomePage>
+@using Umbraco.Commerce.DemoStore.Models
+@inherits UmbracoViewPage<HomePage>
 @{
     Layout = "Page.cshtml";
+    var blocks = Model.Recommendations;
+    var firstFlight = true;
 }
 
-@await Component.InvokeAsync("HomeRecommendations", new { currentPage = Model })
+@for (var i = 0; i < (blocks?.Count ?? 0);)
+{
+    if (blocks![i].Content is TastingFlight flight)
+    {
+        var id = firstFlight ? "flight" : $"flight-{flight.Key:N}";
+        @await Html.PartialAsync("TastingFlight", (Model, flight, id))
+        firstFlight = false;
+        i++;
+    }
+    else
+    {
+        var start = i;
+        while (i < blocks.Count && blocks[i].Content is not TastingFlight) i++;
+        @await Component.InvokeAsync("HomeRecommendations", new { currentPage = Model, blocks = blocks.Skip(start).Take(i - start) })
+    }
+}
+
+@await Html.PartialAsync("JournalShelf", Model)

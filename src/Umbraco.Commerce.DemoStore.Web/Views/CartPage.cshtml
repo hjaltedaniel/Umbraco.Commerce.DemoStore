@@ -6,103 +6,166 @@
     Layout = "Page.cshtml";
 
     var order = await Model.GetCurrentOrderAsync();
+    if (Context.Request.Headers.Accept == "text/vnd.blendid.powerstep+html")
+    {
+        Layout = null;
+        Context.Response.Headers.CacheControl = "private, no-store";
+        if (order != null && Guid.TryParse(Context.Request.Query["powerstep"], out var pack))
+        {
+            @await Component.InvokeAsync("CartRecommendations", new { currentPage = Model, order, pack })
+        }
+        return;
+    }
 }
 
-@section foot {
-    @if (!(TempData["cartUpdated"]?.ToString()).IsNullOrWhiteSpace())
+@if (TempData["cartUpdated"] != null)
+{
+    <p role="status">Basket updated</p>
+}
+
+@Html.ValidationSummary(false, "", new { role = "alert" })
+@if (TempData["removedProduct"]?.ToString() is { } removedProduct)
+{
+    @using (Html.BeginUmbracoForm("AddToCart", "CartSurface"))
     {
-        <script>
-            document.addEventListener('DOMContentLoaded', function () {
-                Toastify({
-                    text: "Cart successfully updated",
-                    duration: 3000,
-                    gravity: "bottom", // `top` or `bottom`
-                    position: 'center', // `left`, `center` or `right`
-                    backgroundColor: "#4fd1c5",
-                    className: "",
-                    stopOnFocus: true, // Prevents dismissing of toast on hover
-                }).showToast();
-            });
-        </script>
+        <div class="basket-undo" role="status">
+            <span>Removed @TempData["removedQuantity"] × @TempData["removedName"]</span>
+            <input type="hidden" name="productReference" value="@removedProduct" />
+            <input type="hidden" name="productVariantReference" value="@TempData["removedVariant"]" />
+            <input type="hidden" name="quantity" value="@TempData["removedQuantity"]" />
+            <button type="submit">Undo</button>
+        </div>
     }
 }
 
 @if (order != null && order.OrderLines.Count > 0)
 {
-    using (Html.BeginUmbracoForm("UpdateCart", "CartSurface"))
+    @if (TempData["packError"] is string error)
     {
-        <table class="block w-full mt-6 md:table">
-            <thead class="hidden md:table-row-group">
-                <tr class="text-bold">
-                    <th class="w-full text-left">Product</th>
-                    <th class="pl-4 text-right">Price</th>
-                    <th class="pl-4 text-center">Quantity</th>
-                    <th class="pl-4 text-right">Total</th>
-                </tr>
-            </thead>
-            <tbody class="block -mt-4 md:table-row-group md:mt-0">
+        <p role="alert">@error</p>
+    }
+    @if (TempData["packMessage"] is string message)
+    {
+        @using (Html.BeginUmbracoForm("ChangePack", "CartSurface"))
+        {
+            <div class="basket-undo" role="status">
+                <span>@message</span>
+                @if (TempData["packLine"]?.ToString() is string changedLine)
+                {
+                    <input type="hidden" name="lineId" value="@changedLine" />
+                    <input type="hidden" name="packId" value="@TempData["previousPack"]" />
+                    <input type="hidden" name="undoQuantity" value="@TempData["packQuantity"]" />
+                    <button type="submit">Undo</button>
+                }
+            </div>
+        }
+    }
+    <header class="cart-title">
+        <h1>Your basket</h1>
+        <a href="/#flight">Continue shopping</a>
+    </header>
+    @foreach (var line in order.OrderLines)
+    {
+        @using (Html.BeginUmbracoForm("ChangePack", "CartSurface", null, new { id = "pack-" + line.Id, @class = "pack-change" }))
+        {
+            <input type="hidden" name="lineId" value="@line.Id" />
+        }
+    }
+    @using (Html.BeginUmbracoForm("UpdateCart", "CartSurface"))
+    {
+        <div class="basket">
+            <ul class="cart-lines">
                 @foreach (var item in order.OrderLines.Select((ol, i) => new { OrderLine = ol, Index = i }))
                 {
-                    var node = Umbraco.Content(Guid.Parse(item.OrderLine.ProductReference))!;
-                    var url = node.ContentType.Alias == ProductVariant.ModelTypeAlias ? node.Parent()!.Url() : node.Url();
+                    var line = item.OrderLine;
+                    var node = Umbraco.Content(Guid.Parse(line.ProductReference))!;
+                    var product = node is ProductVariant ? node.Parent()! : node;
+                    var link = product.Url() + (node is ProductVariant ? "?pack=" + Uri.EscapeDataString(line.ProductReference) : "");
 
-                    <tr class="block border-b py-2 md:table-row">
-                        <td class="block py-4 md:table-cell">
-                            <div class="flex items-center">
-                                @*<img src="https://placehold.it/100" class="mr-4" />*@
-                                <span class="bg-gray-300 h-16 w-16 flex items-center justify-center mr-4">
-                                    <i class="fa fa-coffee fa-lg"></i>
-                                </span>
-                                <div>
-                                    <a href="@(url)" class="hover:text-teal-400">@item.OrderLine.Name</a>
-                                    <br />
-                                    <span class="text-xs text-gray-500">
-                                        @item.OrderLine.Sku
-                                        @if (item.OrderLine.Attributes.Count > 0)
-                                        {
-                                            foreach (var attr in item.OrderLine.Attributes)
-                                            {
-                                                <text> / @(attr.Value)</text>
-                                            }
-                                        }
-                                    </span>
-                                    <br />
-                                    <a href="@Url.SurfaceAction("RemoveFromCart",  "CartSurface", new { OrderLineId = item.OrderLine.Id })" class="mt-3 inline-block text-sm hover:text-teal-400">Remove</a>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="flex w-full justify-between items-center py-1 data-label-visible md:table-cell md:data-label-hidden md:pl-4 md:w-auto" data-label="Price">@(await item.OrderLine.UnitPrice.WithoutAdjustments.FormattedAsync())</td>
-                        <td class="flex w-full justify-between items-center py-1 data-label-visible md:table-cell md:data-label-hidden md:pl-4 md:w-auto md:text-center" data-label="Quantity">
-                            @Html.Hidden($"orderLines[{item.Index}].Id", item.OrderLine.Id)
-                            @Html.TextBox($"orderLines[{item.Index}].Quantity", (int)item.OrderLine.Quantity, new { @type = "number", @class = "bg-gray-200 p-2 w-16" })
-                        </td>
-                        <td class="flex w-full justify-between items-center py-1 data-label-visible font-bold md:table-cell md:data-label-hidden md:pl-4 md:w-auto" data-label="Total">@(await item.OrderLine.TotalPrice.WithoutAdjustments.FormattedAsync())</td>
-                    </tr>
-                }
-            </tbody>
-            <tfoot class="block md:table-row-group">
-                <tr class="flex justify-between w-full md:table-row">
-                    <td colspan="3" class="pb-2 pt-4 text-right font-bold md:font-normal">Subtotal</td>
-                    <td class="pt-4 pb-2 pl-4 text-right font-bold">@(await order.SubtotalPrice.WithoutAdjustments.FormattedAsync())</td>
-                </tr>
-                <tr class="flex justify-center w-full md:table-row">
-                    <td colspan="4" class="py-2 text-right italic">Discounts and Shipping calculated at checkout</td>
-                </tr>
-                <tr class="flex justify-center w-full md:table-row">
-                    <td colspan="4">
-                        <div class="pt-6 flex justify-end">
-                            <button class="align-middle font-bold text-xl border-4 border-gray-900 px-6 py-3 hover:bg-teal-400 hover:border-teal-400 hover:text-white" title="Refresh Cart"><i class="fa fa-refresh"></i></button>
-                            <a href="@(Model.GetCheckoutPage()!.Url())" class="align-middle font-bold border-4 border-gray-900 bg-gray-900 text-white px-6 py-3 ml-4 hover:bg-teal-400 hover:border-teal-400 hover:text-white">Checkout</a>
+                    <li>
+                        <a class="cart-photo" href="@link" tabindex="-1" aria-hidden="true">
+                            @await Html.PartialAsync("BasketImage", node, new ViewDataDictionary(ViewData) { ["Variant"] = line.ProductVariantReference })
+                        </a>
+                        <div class="cart-pack">
+                            @if (node is ProductVariant)
+                            {
+                                <span>@product.Parent()?.Name</span>
+                                <h2><a href="@link">@product.Name</a></h2>
+                                <p>@node.Name.PackLabel() · @(await line.UnitPrice.WithoutAdjustments.FormattedAsync()) each</p>
+                                @if (product is not ProductPage { IsGiftCard: true } && await PackComparison.UnitPriceAsync(node.Name, line.UnitPrice.WithoutAdjustments) is string currentUnit)
+                                {
+                                    <p>@currentUnit</p>
+                                }
+                            }
+                            else
+                            {
+                                <h2><a href="@link">@line.Name.PackLabel()</a></h2>
+                                <p>@string.Join(" / ", line.Attributes.Select(attr => attr.Value))</p>
+                                <p>@(await line.UnitPrice.WithoutAdjustments.FormattedAsync()) each</p>
+                            }
                         </div>
-                    </td>
-                </tr>
-            </tfoot>
-        </table>
+                        <strong data-line-total="@line.Id">@(await line.TotalPrice.WithoutAdjustments.FormattedAsync())</strong>
+                        @Html.Hidden($"orderLines[{item.Index}].Id", line.Id)
+                        <div class="basket-quantity">
+                            <button type="button" hidden aria-label="Decrease quantity of @line.Name.PackLabel()">−</button>
+                            @Html.TextBox($"orderLines[{item.Index}].Quantity", (int)line.Quantity, new { @type = "number", min = 1, required = "required", aria_label = $"Quantity for {line.Name.PackLabel()}" })
+                            <button type="button" hidden aria-label="Increase quantity of @line.Name.PackLabel()">+</button>
+                        </div>
+                        @if (node is ProductVariant)
+                        {
+                            var alternatives = product.Children<ProductVariant>().Where(x => x.Key != node.Key).ToList();
+                            @if (alternatives.Count > 0)
+                            {
+                                var gift = product is ProductPage { IsGiftCard: true };
+                                <details class="cart-options">
+                                    <summary>@(gift ? "Change value" : "Change pack")</summary>
+                                    @foreach (var group in alternatives.GroupBy(v => gift ? null : PackComparison.Format(v.Name)))
+                                    {
+                                        <fieldset>
+                                            @if (group.Key != null) { <legend>@group.Key</legend> }
+                                            @foreach (var option in group)
+                                            {
+                                                var price = await option.CalculatePriceAsync();
+                                                <button type="submit" form="pack-@line.Id" name="packId" value="@option.Key">
+                                                    @if (!gift) { <span>@option.Name.PackLabel()</span> }
+                                                    @if (group.Key != null && await PackComparison.UnitPriceAsync(option.Name, price) is string unit)
+                                                    {
+                                                        <small>@unit</small>
+                                                    }
+                                                    <b>@(await price.FormattedAsync())</b>
+                                                </button>
+                                            }
+                                        </fieldset>
+                                    }
+                                </details>
+                            }
+                        }
+                        <a class="cart-remove" href="@Url.SurfaceAction("RemoveFromCart", "CartSurface", new { OrderLineId = line.Id })" aria-label="Remove @line.Name.PackLabel()">Remove</a>
+                    </li>
+                }
+            </ul>
+            <section class="cart-summary" aria-label="Basket summary">
+                <h2>Subtotal <strong id="basket-subtotal">@(await order.SubtotalPrice.WithoutAdjustments.FormattedAsync())</strong></h2>
+                <p>Discounts and shipping calculated at checkout</p>
+                <p id="basket-status" role="status"></p>
+                <button type="submit" id="basket-update">Update basket</button>
+                <button type="submit" name="checkout" value="true" class="pay-link">Checkout
+                    <svg aria-hidden="true" width="24" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M1 10h21M14 2l8 8-8 8"/></svg>
+                </button>
+            </section>
+        </div>
     }
 
     @await Component.InvokeAsync("CartRecommendations", new { currentPage = Model, order })
 }
 else
 {
-    <h1 class="text-5xl font-bold text-center py-24 text-gray-300">Your cart is empty</h1>
+    <div class="basket-empty">
+        <div>
+            <h1>Your basket is empty</h1>
+            <a href="/#flight">Shop by taste</a>
+        </div>
+        <img src="/images/flight.jpg" alt="" />
+    </div>
+    @await Component.InvokeAsync("DiscoveryRecommendations", new { currentPage = Model, location = "Empty basket" })
 }

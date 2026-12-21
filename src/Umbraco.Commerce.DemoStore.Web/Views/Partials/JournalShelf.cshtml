@@ -1,0 +1,13 @@
+@using Umbraco.Commerce.DemoStore
+@using Umbraco.Commerce.DemoStore.Models
+@inject TeaJournal Journal
+@inherits UmbracoViewPage<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent>
+@{
+    var root = TeaJournal.Root(Model);
+    if (root == null) return;
+    Context.Response.Headers.CacheControl = "private, no-store";
+    var stories = await Journal.RankAsync(root, Context, seed: Model is IProductPage or StandardPage ? Model : null);
+    var picks = stories.DistinctBy(s => s.Section.Key).Take(3).ToArray();
+    if (picks.Length == 0) return;
+}
+@await Html.PartialAsync("JournalLinks", picks)

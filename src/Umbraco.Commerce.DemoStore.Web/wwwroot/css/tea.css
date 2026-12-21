@@ -1,0 +1,96 @@
+.tea-detail {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    column-gap: clamp(32px, 6vw, 110px);
+    align-items: start;
+    margin: 24px auto 64px;
+}
+.tea-detail figure { grid-row: span 2; }
+.tea-detail .product-image { width: 100%; aspect-ratio: 1; object-fit: cover; }
+.tea-views { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.tea-views a:hover, .tea-views a:focus-visible { outline: 2px solid #241c16; }
+.tea-detail figcaption, .tea-caption { margin-top: 12px; font-size: 14px; color: #675343; }
+.tea-detail figcaption a { color: inherit; text-decoration: underline; }
+.tea-detail h1 { font: italic clamp(3rem, 5vw, 6rem)/1 Georgia, serif; letter-spacing: -.035em; }
+.tea-maker, .tea-detail legend, .tea-detail label[for] {
+    display: block;
+    font-size: .8rem;
+    font-weight: bold;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    margin: 14px 0;
+}
+.tea-notes { font: italic clamp(19px, 1.8vw, 28px)/1.3 Georgia, serif; margin-top: 12px; color: #684128; }
+.tea-order form, .tea-description { margin-top: 28px; }
+.tea-detail fieldset { min-width: 0; }
+.tea-pack, .tea-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    border-bottom: 1px solid #cfbeac;
+    padding: 8px 12px;
+}
+.tea-option { cursor: pointer; }
+.tea-rates { display: flex; flex-wrap: wrap; gap: .375rem 1rem; margin-top: .5rem; }
+.tea-option input { width: 18px; height: 18px; accent-color: #23594f; }
+.tea-pack strong, .tea-option strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.tea-option:hover { background: #f0e5d7; }
+.tea-option:has(:checked) { background: #d3eee7; }
+.tea-detail select { width: 100%; padding: 12px; border: 1px solid; background: transparent; }
+.tea-detail [data-variant-price], .tea-added { margin-top: 16px; }
+.tea-added { background: #d3eee7; padding: .8rem 1rem; line-height: 1.45; }
+.tea-added a, #variant-retry { font-weight: bold; text-decoration: underline; }
+#add-to-cart {
+    display: block;
+    width: 100%;
+    padding: 14px 6px;
+    background: #4fd1c5;
+    color: #241c16;
+    font-size: 1.1rem;
+    font-weight: bold;
+}
+#add-to-cart:hover { background: #241c16; color: #faf4e9; }
+#add-to-cart:disabled { background: #e4d8c8; cursor: wait; color: #584337; }
+.tea-description { padding-top: 20px; border-top: 1px solid #cfbeac; max-width: 70ch; }
+.tea-description h2 { font: italic 2rem/1.2 Georgia, serif; margin-bottom: 14px; }
+.tea-description .rte { line-height: 1.6; }
+.tea-purchase { display: flex; gap: 12px; margin-top: 24px; }
+.pack-quantity { display: flex; border: 1px solid #baad99; }
+.pack-quantity button { min-width: 44px; min-height: 44px; font-size: 20px; }
+.pack-quantity input { background: transparent; width: 44px; text-align: center; appearance: textfield; }
+.pack-quantity input::-webkit-inner-spin-button { appearance: none; }
+.pack-options > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.pack-options .tea-option {
+    position: relative;
+    flex: 1 0 84px;
+    flex-direction: column;
+    gap: 4px;
+    border: 1px solid #baad99;
+    padding: 9px 3px;
+    font-size: .88rem;
+}
+.pack-options input { position: absolute; opacity: 0; }
+.pack-options small { font-size: .75rem; color: #514638; }
+.pack-options strong { margin: 0; }
+.pack-options .tea-option:has(:checked) { border-color: #23594f; box-shadow: inset 0 -3px #23594f; }
+.pack-options .tea-option:focus-within { outline: 2px solid #23594f; outline-offset: 2px; }
+.pack-options + .pack-options { margin-top: 20px; }
+.tea-detail figure { mix-blend-mode: multiply; }
+@media (max-width: 760px) {
+    .tea-detail { display: block; margin-top: 8px; }
+    .tea-detail figure { display: grid; grid-template-columns: 1fr 22%; align-items: center; }
+    .tea-detail .product-image { max-width: 27vh; justify-self: center; }
+    .tea-views { max-height: 27vh; overflow-y: auto; margin: 0; gap: 4px; }
+    .tea-views a { width: min(100%, 8vh); }
+    .tea-detail figcaption { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+    .tea-detail h1 { font-size: clamp(36px, 10.5vw, 64px); overflow-wrap: anywhere; }
+    .tea-maker { margin: 16px 0 4px; font-size: .75rem; }
+    .tea-order form, .tea-notes { margin-top: 8px; }
+    .tea-description { margin-top: 24px; }
+    .pack-options + .pack-options { margin-top: 12px; }
+    .pack-options legend { margin-bottom: 6px; }
+    .pack-options .tea-option { flex-basis: 21%; font-size: .82rem; }
+    .tea-purchase { margin-top: 16px; }
+    #add-to-cart { font-size: .95rem; }
+}

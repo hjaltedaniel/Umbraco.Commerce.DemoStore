@@ -10,6 +10,14 @@ namespace Umbraco.Commerce.DemoStore;
 
 public static partial class PublishedContentExtensions
 {
+    public static string PackLabel(this string name)
+    {
+        if (name.StartsWith("Loose Leaf Pouch / ", StringComparison.OrdinalIgnoreCase))
+            return System.Text.RegularExpressions.Regex.Replace(name, @"(?i)^Loose Leaf Pouch / (\d+g) Pouch \((\d+) Cups?\)$", "$1 pouch · $2 cups");
+
+        return System.Text.RegularExpressions.Regex.Replace(name, @"(?i)(?<=\d) tea bags\b", " tea bags");
+    }
+
     public static string GetProductReference(this IProductComp content) => content.Key.ToString();
 
     public static async Task<IProductSnapshot?> AsProductAsync(this IProductComp content)

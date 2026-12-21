@@ -1,0 +1,102 @@
+@using Umbraco.Commerce.DemoStore
+@using Umbraco.Commerce.DemoStore.Models
+@inherits UmbracoViewPage<(StandardPage Root, StandardPage Current)>
+@inject TeaJournal Journal
+@{
+    var (root, current) = Model;
+    Context.Response.Headers.CacheControl = "private, no-store";
+    var query = Context.Request.Query["story"].ToString().Trim();
+    var searching = query.Length > 0;
+    var list = searching ? "search" : Context.Request.Query["list"].ToString() switch
+    {
+        "popular" => "popular",
+        "read" => "read",
+        _ => "personal"
+    };
+    var stories = await Journal.RankAsync(root, Context, term: searching ? query : null,
+        section: current.Key == root.Key ? null : current, list: list);
+    var suffix = searching ? "?story=" + Uri.EscapeDataString(query) : list == "personal" ? "" : "?list=" + list;
+}
+<header class="journal-cover">
+    <div>
+        <small><span>Blendid &nbsp; / &nbsp; </span>@stories.Length @(stories.Length == 1 ? "story" : "stories")</small>
+        <h1>@current.Name</h1>
+        <p>@current.MetaDescription</p>
+    </div>
+    <img src="/images/flight.jpg" alt="" />
+</header>
+<form class="journal-search" action="@current.Url()" method="get" role="search" aria-label="Tea Journal">
+    <input type="search" name="story" value="@query" placeholder="Search @(current.Key == root.Key ? "the Journal" : current.Name)" aria-label="Search @current.Name" required />
+    <button type="submit">Search</button>
+</form>
+@if (searching)
+{
+    <p class="journal-query">Results for “@query” <a href="@current.Url()">Clear search</a></p>
+}
+<nav id="journal-topics" class="journal-topics" aria-label="Tea Journal sections">
+    @foreach (var topic in root.Children<StandardPage>().Prepend(root))
+    {
+        var label = topic.Key == root.Key ? "All stories" : topic.Name;
+        var shortLabel = topic.UmbracoUrlName switch
+        {
+            "tea-comparisons" => "Comparisons",
+            "tea-recipes" => "Recipes",
+            "food-pairings" => "Pairings",
+            "tea-gifts" => "Gifts",
+            "tasting-workshops" => "Workshops",
+            _ => label
+        };
+        <a href="@(topic.Url())@suffix" aria-current="@(topic.Key == current.Key ? "page" : null)">
+            @if (topic.Key != root.Key)
+            {
+                @await Html.PartialAsync("JournalTopic", topic.UmbracoUrlName)
+            }
+            <span class="topic-long">@label</span>
+            <span class="topic-short">@shortLabel</span>
+        </a>
+    }
+</nav>
+<nav id="journal-lists" aria-label="Story listings">
+    <a href="@(current.Url())#journal-lists" aria-current="@(list == "personal" ? "page" : null)">For you</a>
+    <a href="?list=popular#journal-lists" aria-current="@(list == "popular" ? "page" : null)">Popular</a>
+    <a href="?list=read#journal-lists" aria-current="@(list == "read" ? "page" : null)">Recently read</a>
+</nav>
+@if (stories.Length == 0)
+{
+    <p class="journal-empty">@(searching ? "No matching stories. Try a tea name or a flavour." : list == "read" ? "No recent reads to show here." : "No stories to show here yet.")
+        <a href="@root.Url()">Explore the journal →</a>
+    </p>
+    <script type="module" src="~/scripts/journal.js" asp-append-version="true"></script>
+    return;
+}
+<div class="journal-focus" hidden>
+    <span role="status"></span>
+    <button type="button">Reset</button>
+</div>
+<div class="journal-feed">
+    @foreach (var story in stories.Take(9))
+    {
+        <article>
+            @if (story.Photo != null)
+            {
+                <img src="@story.Photo" alt="" loading="lazy" />
+            }
+            <small>@story.Section.Name</small>
+            <h2><a href="@story.Page.Url()">@story.Page.Name</a></h2>
+            <p>@story.Intro</p>
+            <button type="button" hidden>More like this +</button>
+        </article>
+    }
+</div>
+<button type="button" class="journal-more" hidden>Load more stories ↓</button>
+<noscript>
+    @if (list == "personal")
+    {
+        <div class="rte">@current.BodyText</div>
+    }
+</noscript>
+<script type="application/json" id="journal-data">@Json.Serialize(stories.Select(s => new {
+    url = s.Page.Url(), title = s.Page.Name, intro = s.Intro,
+    topic = s.Section.Name, links = s.Links, photo = s.Photo
+}))</script>
+<script type="module" src="~/scripts/journal.js" asp-append-version="true"></script>

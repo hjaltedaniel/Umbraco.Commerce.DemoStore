@@ -183,5 +183,13 @@ namespace Umbraco.Commerce.DemoStore.Models
 		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
 		[ImplementPropertyType("shortDescription")]
 		public virtual string ShortDescription => global::Umbraco.Commerce.DemoStore.Models.ProductContentComp.GetShortDescription(this, _publishedValueFallback);
+
+		///<summary>
+		/// Tasting Notes: Select all flavour profiles that apply to the tea. Leave blank for non-tea products.
+		///</summary>
+		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "19.0.0+06aa5d9")]
+		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
+		[ImplementPropertyType("tastingNotes")]
+		public virtual global::System.Collections.Generic.IEnumerable<string> TastingNotes => global::Umbraco.Commerce.DemoStore.Models.ProductContentComp.GetTastingNotes(this, _publishedValueFallback);
 	}
 }

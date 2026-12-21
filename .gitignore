@@ -504,3 +504,6 @@ $RECYCLE.BIN/
 /src/.local-nuget/
 /src/Umbraco.Commerce.DemoStore.Web/wwwroot/App_Plugins/relewise-dashboard/
 /src/Umbraco.Commerce.DemoStore/Models/PublishedModels/ood.flag
+
+/catalogue-expansion/
+/src/Umbraco.Commerce.DemoStore.Web/wwwroot/islands/

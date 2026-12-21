@@ -1,3 +1,22 @@
+#catalog-search-term { scroll-margin-top: 20rem; }
+.show-results { display: none; }
+@media (max-width: 1023px) {
+    [data-listing-enhanced] .show-results {
+        display: block;
+        position: sticky;
+        top: 0;
+        width: 100%;
+        z-index: 1;
+        background: var(--mint);
+        color: var(--ink);
+        min-height: 44px;
+        padding-inline: 1rem;
+        font-weight: bold;
+    }
+}
+.catalog-results { scroll-margin-top: 1rem; }
+.catalog-results .tea-price { min-height: 3.8rem; }
+
 .catalog-visually-hidden {
     position: absolute;
     width: 1px;
@@ -8,11 +27,10 @@
     white-space: nowrap;
 }
 
-#catalog-listing,
-#catalog-sidebar {
-    --catalog-line: #d7ddda;
+#catalog-listing {
+    --catalog-line: #cabead;
     --catalog-accent: #18665f;
-    color: #242927;
+    color: #241c16;
 }
 
 #catalog-listing {
@@ -20,14 +38,13 @@
 }
 
 #catalog-listing :focus-visible,
-#catalog-sidebar :focus-visible,
 .catalog-refresh-error button:focus-visible {
     outline: 2px solid #18665f;
     outline-offset: 3px;
 }
 
 #catalog-listing[aria-busy="true"] .catalog-results {
-    opacity: .6;
+    cursor: progress;
 }
 
 .catalog-toolbar {
@@ -45,7 +62,7 @@
     font-variant-numeric: tabular-nums;
 }
 
-.catalog-sort {
+.catalog-sort:not([hidden]) {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -55,8 +72,8 @@
 .catalog-sort select {
     min-height: 44px;
     padding: .5rem;
-    border: 1px solid var(--catalog-line);
-    background-color: white;
+    border-bottom: 1px solid var(--ink);
+    background-color: transparent;
 }
 
 .catalog-filters {
@@ -65,12 +82,27 @@
 }
 
 .catalog-filters summary {
-    padding-block: .7rem;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    min-height: 48px;
+    list-style: none;
     cursor: pointer;
     font-size: 1.125rem;
     font-weight: 700;
 }
 
+.catalog-filters summary::-webkit-details-marker { display: none; }
+.catalog-filters summary::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border: solid var(--ink);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    margin: 0 6px 6px auto;
+}
+.catalog-filters[open] summary::after { transform: rotate(225deg); margin-bottom: -6px; }
 .catalog-filters fieldset {
     min-width: 0;
     margin: .75rem 0 1rem;
@@ -78,18 +110,39 @@
 }
 
 .catalog-filters legend {
-    font-weight: 700;
+    width: 100%;
+    border-top: var(--rule);
+    padding-block: .8rem .35rem;
+    font: italic 1.75rem/1.1 var(--display);
+}
+
+.catalog-price label { display: flex; justify-content: space-between; }
+.catalog-price input { width: 100%; height: 36px; accent-color: var(--catalog-accent); }
+.catalog-more,
+[data-listing-enhanced] fieldset:has(.catalog-more[aria-expanded="false"]) .catalog-option[data-extra="true"] {
+    display: none;
+}
+[data-listing-enhanced] .catalog-more {
+    display: block;
+    min-height: 44px;
+    color: var(--catalog-accent);
+    text-decoration: underline;
+    text-underline-offset: .2em;
 }
 
 .catalog-option {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: .55rem;
     min-height: 44px;
     cursor: pointer;
 }
 
+.catalog-option span:first-of-type { display: flex; align-items: center; gap: .5rem; overflow-wrap: anywhere; }
+.catalog-option img { margin-block: 4px; }
+.catalog-option:hover, .catalog-option:has(:checked) { color: #15574f; }
+.catalog-option:has(:checked) span:first-of-type { font-weight: 700; }
 .catalog-option input {
     width: 1rem;
     height: 1rem;
@@ -122,12 +175,11 @@
 .catalog-submit,
 .catalog-refresh-error button {
     padding-inline: .8rem;
-    background: #242927;
+    background: #241c16;
     color: white;
 }
 
-[data-listing-enhanced] .catalog-submit,
-#catalog-sidebar .catalog-submit {
+[data-listing-enhanced] .catalog-submit {
     display: none;
 }
 
@@ -151,7 +203,7 @@
 }
 
 .catalog-results .product-card a {
-    display: block;
+    display: flex;
     text-align: left;
 }
 
@@ -175,7 +227,7 @@
 
 .catalog-message {
     padding: 2rem 1rem;
-    background: #f3f6f4;
+    background: #f2e7d8;
 }
 
 .catalog-message h2 {
@@ -203,25 +255,10 @@
 }
 
 @media (min-width: 1024px) {
-    #catalog-listing:not([data-listing-enhanced]) .catalog-body:has(> .catalog-filters) {
+    #catalog-listing .catalog-body:has(> .catalog-filters) {
         display: grid;
-        grid-template-columns: 10.5rem minmax(0, 1fr);
-        gap: 1.25rem;
-    }
-
-    #catalog-sidebar {
-        position: sticky;
-        top: 1rem;
-    }
-
-    #catalog-sidebar .catalog-filters {
-        max-height: calc(100dvh - 2rem);
-        margin-inline-end: 1rem;
-        padding-inline-start: .375rem;
-        padding-inline-end: 1rem;
-        border-top: 1px solid var(--catalog-line);
-        overflow-y: auto;
-        scroll-padding-block: .5rem;
+        grid-template-columns: minmax(15rem, 21%) minmax(0, 1fr);
+        gap: 3vw;
     }
 
     .catalog-option {
@@ -230,6 +267,66 @@
 
     .catalog-results .product-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 1.5rem 1rem;
+        gap: 2rem 1.45vw;
     }
+}
+
+.catalog-applied { scroll-margin-block-start: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+.catalog-applied button {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    background: #d3eee7;
+    padding-inline: 14px;
+    font-size: 15px;
+}
+.catalog-applied button:hover { background: var(--mint); }
+#catalog-listing .tea-title { font: 400 clamp(1.65rem, 2.45vw, 2.75rem)/1.07 var(--display); }
+#catalog-listing .tea-link img { margin-bottom: 0; }
+#catalog-listing .tea-grower { margin-top: 16px; }
+#catalog-listing .tea-price { margin-top: 0; padding-top: 10px; }
+@supports (grid-template-rows: subgrid) {
+    .catalog-results .product-card, .catalog-results .product-card .tea-link {
+        display: grid;
+        grid-row: span 5;
+        grid-template-rows: subgrid;
+        row-gap: 0;
+    }
+    .catalog-results .product-grid > .journal-shelf { grid-row: 6; }
+}
+#catalog-listing .catalog-message h2 { font: italic 2.3rem/1.1 var(--display); }
+.catalog-message a { display: inline-flex; align-items: center; min-height: 44px; }
+.catalog-pages a { font-weight: bold; padding-inline: 12px; }
+.catalog-pages { border-top: var(--rule); padding-top: 1rem; }
+[data-listing-enhanced] .catalog-filters {
+    position: sticky;
+    align-self: start;
+    top: 10px;
+    max-height: calc(100dvh - 20px);
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #baad99 transparent;
+    padding: 4px 8px;
+}
+#catalog-listing[aria-busy=true] .catalog-toolbar { border-bottom-color: var(--catalog-accent); }
+@media (max-width: 1023px) {
+    [data-listing-enhanced] .catalog-filters {
+        position: relative;
+        max-height: none;
+        overflow: visible;
+        top: 0;
+        padding-inline: 4px;
+    }
+    .catalog-toolbar { padding-block: 4px; }
+    .catalog-sort select { border: none; }
+    .catalog-results { padding-top: 14px; }
+    .catalog-option input { scroll-margin-top: 54px; }
+}
+@media (max-width: 520px) {
+    .catalog-toolbar, .catalog-sort select { font-size: 14px; }
+    .catalog-sort select { padding-inline: 0; }
+    #catalog-listing .tea-title { font-size: 1.55rem; }
+    #catalog-listing .tea-grower { font-size: .75rem; }
+    #catalog-listing .tea-note { font-size: .875rem; }
 }

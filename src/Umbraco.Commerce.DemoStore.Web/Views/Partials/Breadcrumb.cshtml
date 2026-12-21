@@ -14,5 +14,5 @@
         <a href="@ancestor.Url()" class="hover:text-teal-400">@ancestor.Name</a>
         <span class="mx-2">›</span>
     }
-    <span>@Model.Name</span>
+    <span>@(Model is CartPage ? "Basket" : Model.Name)</span>
 </div>

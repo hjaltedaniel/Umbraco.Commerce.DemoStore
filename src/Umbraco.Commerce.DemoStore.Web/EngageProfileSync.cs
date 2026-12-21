@@ -59,15 +59,21 @@ internal sealed class EngageProfileSync(
         }
     }
 
+    internal static bool CanSync(HttpContext context)
+    {
+        var services = context.RequestServices;
+        return context.Response.StatusCode < 400 &&
+            services.GetRequiredService<ModulePermissionsService>().GetPermissions(context).Personalization &&
+            !services.GetRequiredService<IActiveSegmentService>().VisitorIsPreviewingSegment() &&
+            !services.GetRequiredService<ISimulatedSegmentsService>().GetSimulatedSegmentIds().Any();
+    }
+
     private async Task SyncAsync(HttpContext context, Guid visitorId, string temporaryId, IPageview? pageview)
     {
         try
         {
             var services = context.RequestServices;
-            if (context.Response.StatusCode >= 400 ||
-                !services.GetRequiredService<ModulePermissionsService>().GetPermissions(context).Personalization ||
-                services.GetRequiredService<IActiveSegmentService>().VisitorIsPreviewingSegment() ||
-                services.GetRequiredService<ISimulatedSegmentsService>().GetSimulatedSegmentIds().Any())
+            if (!CanSync(context))
             {
                 return;
             }

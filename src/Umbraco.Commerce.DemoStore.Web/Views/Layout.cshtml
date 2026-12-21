@@ -5,7 +5,7 @@
 @{
     Layout = null;
 
-    var metaTitle = Model.PageTitle;
+    var metaTitle = ViewData["Favorites"] is true ? $"My favorites | {Model.GetHomePage().SiteName}" : Model.PageTitle;
     if (metaTitle.IsNullOrWhiteSpace())
     {
         var page = (IPublishedContent)Model;
@@ -18,9 +18,15 @@
     
     var themeColor = Model.GetStore()?.ThemeColor ?? "#000000";
 }
+<!doctype html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <style>
+        @@media (prefers-reduced-motion: no-preference) {
+            @@view-transition { navigation: auto; }
+        }
+    </style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
     <title>@metaTitle</title>
@@ -45,12 +51,15 @@
     <link href="/css/gilroy.css" rel="stylesheet">
     <link href="/css/main.css" rel="stylesheet">
     @RenderSection("head", false)
+    <link rel="stylesheet" href="~/css/flight.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/catalog-flight.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/tea.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/basket.css" asp-append-version="true" />
 </head>
 <body>
     @RenderBody()
     <script src="https://code.jquery.com/jquery-3.7.0.min.js" integrity="sha256-2Pmvv0kuTBOenSvLm6bvfBSSHrUJ+3A7x6P5Ebd07/g=" crossorigin="anonymous"></script>
     <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
-    <script src="/scripts/ssm.min.js"></script>
     @RenderSection("foot", false)
 </body>
 </html>

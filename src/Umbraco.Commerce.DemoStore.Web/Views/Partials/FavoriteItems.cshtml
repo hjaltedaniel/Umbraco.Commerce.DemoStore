@@ -1,0 +1,29 @@
+@using Umbraco.Cms.Core.Models.PublishedContent
+@using Umbraco.Commerce.DemoStore.Models
+@inherits UmbracoViewPage<IPublishedContent[]>
+@foreach (var list in Model.GroupBy(page => page is IProductPage).OrderByDescending(group => group.Key))
+{
+    <section>
+        <h2>@(list.Key ? "Products" : "Reading list") <span>@list.Count()</span></h2>
+        @foreach (var page in list)
+        {
+            <article data-favorite-item="@Url.Content($"~/shop/engagement/{page.Key:D}")">
+                @if (page is IProductPage product)
+                {
+                    @await Html.PartialAsync("ProductListItem", product)
+                }
+                else if (page is StandardPage story)
+                {
+                    <a class="favorite-story" href="@story.Url()">
+                        <small>@story.Parent()?.Name</small>
+                        <h3>@story.Name</h3>
+                        <p>@story.MetaDescription</p>
+                    </a>
+                }
+                <button type="button" aria-label="Remove @(page.Name) from favorites" title="Remove from favorites">
+                    @await Html.PartialAsync("Heart")
+                </button>
+            </article>
+        }
+    </section>
+}

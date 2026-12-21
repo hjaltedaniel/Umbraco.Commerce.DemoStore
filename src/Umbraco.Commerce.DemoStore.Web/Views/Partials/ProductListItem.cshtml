@@ -5,13 +5,36 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<IProductPage>
 @{
     var multiVariantProductPage = Model as MultiVariantProductPage;
-    var primaryImage = Model.GetPrimaryImage();
+    var note = string.IsNullOrWhiteSpace(Model.ShortDescription) ? TeaNotes.Get(Model.Sku) : Model.ShortDescription;
+    var packs = Model.Children<ProductVariant>().ToList();
+    var removed = TempData.Peek("removedProduct")?.ToString();
+    var giftCard = Model is ProductPage { IsGiftCard: true };
+    var pack = await ProductListingViewComponent.DisplayPackAsync(Model, packs,
+        Context.Request.Query["format"].OfType<string>().ToArray(), removed);
+    var primaryImage = Model.PackImage(Umbraco, pack.First?.Name, 640);
+    var live = Context.Request.Headers.Accept == "text/vnd.blendid.live-search+html";
+    var taste = live && Model is ProductPage tea ? tea.TastingNotes?.FirstOrDefault(TastingFlightProfiles.Profiles.ContainsKey) : null;
+    var link = Model.Url();
+    if (pack.First != null && (live || pack.First != packs[0]))
+        link += "?pack=" + Uri.EscapeDataString(pack.First.GetProductReference());
 }
 <div class="product-card px-3 mt-6 w-1/2 md:w-1/3">
-    <a href="@Model.Url()" class="text-center hover:text-teal-400">
-        <img src="@(primaryImage?.GetCropUrl(300, 300) ?? "https://placehold.it/300x300")" alt="" class="border" />
-        <span class="block font-bold mt-4">@Model.Parent()?.Name - @Model.Name</span>
-        <span class="block ">
+    <a href="@link" class="tea-link">
+        @if (taste != null)
+        {
+            <span class="live-photo">
+                <img src="@primaryImage" alt="" />
+                <img class="live-cup" src="/images/flight/@(TastingFlightProfiles.Profiles[taste].Cup).webp" alt="" loading="lazy" />
+                <span>@taste</span>
+            </span>
+        }
+        else
+        {
+            <img src="@(primaryImage)" alt="" loading="lazy" />
+        }
+        <span class="tea-grower">@Model.Parent()?.Name</span>
+        <span class="tea-title">@Model.Name</span>
+        <span class="tea-price">
             @if (multiVariantProductPage is { Variants.Count: > 0 })
             {
                 // IMPORTANT! Depending on the number of variants you have, this could get very intensive
@@ -26,15 +49,14 @@
             }
             else
             {
-                var childVariants = Model.Children<ProductVariant>()?.ToList();
-                if (childVariants is { Count: > 0 })
+                if (pack.First != null)
                 {
-                    var variantPrices = await childVariants.SelectAsync(x => x.CalculatePriceAsync(Model))
-                        .OrderByAsync(x => x.WithoutTax)
-                        .ToListAsync();
-                    var variantPricesAllSame = variantPrices.All(x => x.WithoutTax == variantPrices[0].WithoutTax);
-
-                    <text>@(!variantPricesAllSame ? "From " : "") @(await variantPrices.First().FormattedAsync())</text>
+                    @if (!giftCard) { <text>@pack.First.Name.PackLabel() · </text> }
+                    @(await pack.Second!.FormattedAsync())
+                    @if (packs.Count > 1)
+                    {
+                        <span class="pack-link">See all @packs.Count @(giftCard ? "values" : "packs")</span>
+                    }
                 }
                 else
                 {
@@ -42,5 +64,9 @@
                 }
             }
         </span>
+        @if (!string.IsNullOrWhiteSpace(note) && note.Length <= 100)
+        {
+            <span class="tea-note">@note</span>
+        }
     </a>
 </div>

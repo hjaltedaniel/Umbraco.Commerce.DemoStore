@@ -1,0 +1,14 @@
+@using Umbraco.Commerce.DemoStore
+@using Umbraco.Commerce.DemoStore.Models
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent>
+@{
+    var product = (Model is ProductVariant ? Model.Parent() : Model) as IProductPage;
+    var variant = product is MultiVariantProductPage multi && Guid.TryParse(ViewData["Variant"] as string, out var key)
+        ? multi.Variants?.FirstOrDefault(v => v.Content.Key == key)?.Content as ProductMultiVariant
+        : null;
+    var image = variant?.Image?.GetCropUrl(480, 480) ?? product?.PackImage(Umbraco, Model.Name, 480);
+}
+@if (image != null)
+{
+    <img class="basket-image" src="@image" alt="" />
+}

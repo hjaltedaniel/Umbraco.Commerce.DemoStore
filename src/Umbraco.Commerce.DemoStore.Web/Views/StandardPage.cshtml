@@ -1,9 +1,69 @@
 ﻿@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Commerce.DemoStore.Models.StandardPage>
+@using Umbraco.Commerce.DemoStore
+@using Umbraco.Commerce.DemoStore.Models
+@inject TeaJournal Journal
 @{
     Layout = "Page.cshtml";
+    var pageForm = Model.Value<Guid?>("pageForm");
+    var root = TeaJournal.Root(Model);
+    if (root != null && Model.AncestorsOrSelf().Any(p => p.Key == root.Key))
+    {
+        if (Model.Key == root.Key || Model.Parent()?.Key == root.Key)
+        {
+            @await Html.PartialAsync("JournalFeed", (root, Model))
+        }
+        else
+        {
+            var teas = TeaJournal.Links(Model).Select(key => Umbraco.Content(key)).OfType<IProductPage>().ToArray();
+            var latte = Model.UmbracoUrlName == "earl-grey-and-lavender-honey-latte";
+            <article class="journal-article">
+                <header>
+                    @if (latte)
+                    {
+                        <img class="journal-drink" src="/images/lavender-latte.jpg" alt="Earl Grey latte with oat foam, lavender and honey" />
+                    }
+                    <a href="@Model.Parent()?.Url()">@Model.Parent()?.Name ↗</a>
+                    <h1>@Model.Name</h1>
+                </header>
+                <div class="rte">
+                    @Model.BodyText
+                    @if (latte)
+                    {
+                        <p class="journal-brew"><strong>Brewing without a packet?</strong> For the latte base, try 2 g of Earl Grey in 140 ml of freshly boiled water for 3 minutes. Strain before adding the milk.</p>
+                    }
+                    @await Html.PartialAsync("Engagement", Model)
+                </div>
+                @if (teas.Length > 0)
+                {
+                    <aside>
+                        <h2>Teas in this story</h2>
+                        @await Html.PartialAsync("ProductList", teas)
+                    </aside>
+                }
+            </article>
+            @await Html.PartialAsync("JournalShelf", Model)
+            @await Html.PartialAsync("ProductRecommendationPlacements", new[] {
+                new ProductRecommendationPlacement("You might also like", await Journal.ProductsAsync(Model, teas, Context))
+            })
+        }
+        return;
+    }
 }
 
-<h1 class="text-4xl font-heading leading-tight tracking-tight mt-6">@Model.Name.</h1>
-<div class="rte">
-    @Model.BodyText
-</div>
+<article class="shop-guide">
+    <h1>@Model.Name</h1>
+    <div class="rte">@Model.BodyText</div>
+    @if (pageForm is Guid formId)
+    {
+        <script defer src="~/App_Plugins/UmbracoForms/assets/aspnet-client-validation/dist/aspnet-validation.min.js" asp-append-version="true"></script>
+        @await Component.InvokeAsync("RenderForm", new { formId, includeScripts = true })
+        @if (Context.RequestServices.GetService<Umbraco.Engage.Forms.RecordSubmissions.IUmbracoFormsSubmissionRecordsService>() != null)
+        {
+            <script defer src="~/Assets/Umbraco.Engage/Scripts/umbracoEngage.analytics.min.js" asp-append-version="true"></script>
+        }
+    }
+</article>
+@if (pageForm == null)
+{
+    @await Html.PartialAsync("Engagement", Model)
+}

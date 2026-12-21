@@ -5,18 +5,15 @@ namespace Umbraco.Commerce.DemoStore;
 
 public sealed record ProductListingRequest(
     string Path, string Term, string Sort, int Page, int PageSize,
-    string[] Brands, string[] Categories, string[] Prices)
+    string[] Brands, string[] Categories, string[] Prices, string[] Formats, string[] TastingNotes)
 {
+    public int? MinPrice { get; init; }
+    public int? MaxPrice { get; init; }
+    public bool HasPriceRange => MinPrice != null || MaxPrice != null;
+    public bool ShopAll { get; init; }
+
     internal const string Provider = "relewise-storefront-listing";
     private const string FragmentType = "text/vnd.blendid.product-listing+html";
-
-    internal static readonly (string Key, string Label, decimal? Min, decimal? Max)[] PriceBands =
-    [
-        ("under-10", "Under {0}10", null, 10),
-        ("10-20", "{0}10–{0}19.99", 10, 20),
-        ("20-50", "{0}20–{0}49.99", 20, 50),
-        ("50-plus", "{0}50 and over", 50, null)
-    ];
 
     public static bool IsFragment(HttpRequest request) =>
         request.GetTypedHeaders().Accept.Any(value => value.MediaType.Equals(FragmentType, StringComparison.OrdinalIgnoreCase));
@@ -31,9 +28,15 @@ public sealed record ProductListingRequest(
         }
     }
 
-    internal static ProductListingRequest Read(HttpRequest request, bool isSearch, bool brands, bool categories, bool prices)
+    internal static ProductListingRequest Read(HttpRequest request, bool isSearch, FacetSetting[] settings, bool prices)
     {
         var query = request.Query;
+        bool Enabled(string field) => settings.Any(setting => setting.Field == field);
+        var price = settings.FirstOrDefault(setting => setting.Field == "price");
+        var maximum = price?.SliderMaximum ?? 0;
+        var min = ReadInt(query, "minPrice", 0, maximum);
+        var max = ReadInt(query, "maxPrice", maximum, maximum);
+
         var sort = query["sort"].ToString() switch
         {
             "name-asc" => "name-asc",
@@ -49,14 +52,21 @@ public sealed record ProductListingRequest(
             sort,
             ReadInt(query, "p", 1, int.MaxValue / 48),
             ReadInt(query, "ps", 12, 48),
-            brands ? ReadKeys(query, "brand") : [],
-            categories ? ReadKeys(query, "category") : [],
-            prices ? PriceBands.Where(band => query["price"].Contains(band.Key)).Select(band => band.Key).ToArray() : []);
+            Enabled("brand") ? ReadKeys(query, "brand") : [],
+            Enabled("category") ? ReadKeys(query, "category") : [],
+            price?.Bands?.Where(band => query["price"].Contains(band.Key)).Select(band => band.Key).ToArray() ?? [],
+            isSearch ? query["format"].OfType<string>().Where(value => value is "bags" or "loose-leaf").Distinct().ToArray() : [],
+            Enabled("tastingNotes") ? TastingFlightProfiles.Profiles.Keys.Where(note => query["tastingNotes"].Contains(note)).ToArray() : [])
+        {
+            MinPrice = min > 0 && min <= max ? min : null,
+            MaxPrice = max < maximum && min <= max ? max : null
+        };
     }
 
     public string Url(int page = 1, bool clearFilters = false)
     {
         var query = new QueryBuilder();
+        if (ShopAll) query.Add("shop", "all");
         if (Term.Length > 0) query.Add("q", Term);
         if (Sort != "relevance") query.Add("sort", Sort);
         if (PageSize != 12) query.Add("ps", PageSize.ToString(CultureInfo.InvariantCulture));
@@ -65,6 +75,10 @@ public sealed record ProductListingRequest(
         {
             foreach (var value in Brands) query.Add("brand", value);
             foreach (var value in Categories) query.Add("category", value);
+            foreach (var value in Formats) query.Add("format", value);
+            foreach (var value in TastingNotes) query.Add("tastingNotes", value);
+            if (MinPrice is { } min) query.Add("minPrice", min.ToString(CultureInfo.InvariantCulture));
+            if (MaxPrice is { } max) query.Add("maxPrice", max.ToString(CultureInfo.InvariantCulture));
             foreach (var value in Prices) query.Add("price", value);
         }
 

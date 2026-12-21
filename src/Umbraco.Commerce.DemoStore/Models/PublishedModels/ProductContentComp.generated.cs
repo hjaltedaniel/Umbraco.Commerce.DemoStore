@@ -41,6 +41,11 @@ namespace Umbraco.Commerce.DemoStore.Models
 		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "19.0.0+06aa5d9")]
 		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
 		string ShortDescription { get; }
+
+		/// <summary>Tasting Notes</summary>
+		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "19.0.0+06aa5d9")]
+		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
+		global::System.Collections.Generic.IEnumerable<string> TastingNotes { get; }
 	}
 
 	/// <summary>Product Content</summary>
@@ -125,5 +130,18 @@ namespace Umbraco.Commerce.DemoStore.Models
 		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "19.0.0+06aa5d9")]
 		[return: global::System.Diagnostics.CodeAnalysis.MaybeNull]
 		public static string GetShortDescription(IProductContentComp that, IPublishedValueFallback publishedValueFallback) => that.Value<string>(publishedValueFallback, "shortDescription");
+
+		///<summary>
+		/// Tasting Notes: Select all flavour profiles that apply to the tea. Leave blank for non-tea products.
+		///</summary>
+		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "19.0.0+06aa5d9")]
+		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
+		[ImplementPropertyType("tastingNotes")]
+		public virtual global::System.Collections.Generic.IEnumerable<string> TastingNotes => GetTastingNotes(this, _publishedValueFallback);
+
+		/// <summary>Static getter for Tasting Notes</summary>
+		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "19.0.0+06aa5d9")]
+		[return: global::System.Diagnostics.CodeAnalysis.MaybeNull]
+		public static global::System.Collections.Generic.IEnumerable<string> GetTastingNotes(IProductContentComp that, IPublishedValueFallback publishedValueFallback) => that.Value<global::System.Collections.Generic.IEnumerable<string>>(publishedValueFallback, "tastingNotes");
 	}
 }

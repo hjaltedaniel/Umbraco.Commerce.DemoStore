@@ -9,10 +9,6 @@
         <CompressionEnabled>false</CompressionEnabled>
     </PropertyGroup>
 
-    <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)/../.local-nuget')">
-        <RestoreAdditionalProjectSources>$(RestoreAdditionalProjectSources);$(MSBuildProjectDirectory)/../.local-nuget</RestoreAdditionalProjectSources>
-    </PropertyGroup>
-
     <ItemGroup>
         <PackageReference Include="Flurl.Http" Version="4.0.2" />
         <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
@@ -23,6 +19,9 @@
         <PackageReference Include="Umbraco.Commerce" Version="19.0.0" />
         <PackageReference Include="Umbraco.Commerce.Portal" Version="19.0.0" />
         <PackageReference Include="Umbraco.Engage" Version="19.0.0" />
+        <PackageReference Include="Umbraco.Engage.Commerce" Version="19.0.0" />
+        <PackageReference Include="Umbraco.Engage.Forms" Version="19.0.0" />
+        <PackageReference Include="Umbraco.Forms" Version="19.0.0" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,0 +1,50 @@
+@using Umbraco.Commerce.DemoStore
+@inherits UmbracoViewPage<LiveSearchResults>
+@{
+    var page = Umbraco.AssignedContentItem;
+    var storiesFirst = TeaJournal.ReadingIntent(Model.Query) || Model.Total == 0;
+}
+@if (Model.Suggestions.Length > 0)
+{
+    <div class="live-rail">
+    <section class="live-terms">
+        <h2>@(Model.Catalogue ? "From the catalogue" : "Suggested searches")</h2>
+        @foreach (var term in Model.Suggestions)
+        {
+            <button type="button" data-term="@term">@term</button>
+        }
+    </section>
+    </div>
+}
+<div class="live-matches" data-query="@Model.Query">
+    @await Html.PartialAsync("GiftShortcut", Model.Term)
+    @if (storiesFirst && Model.Stories.Length > 0)
+    {
+        @await Html.PartialAsync("JournalLinks", Model.Stories)
+    }
+    @if (Model.Failed)
+    {
+        <p>Preview unavailable. Choose Search to open the full results.</p>
+    }
+    else if (Model.Term.Length == 0)
+    {
+        @await Component.InvokeAsync("DiscoveryRecommendations", new { currentPage = page, location = "Search overlay opening", personalOnly = true })
+    }
+    else if (Model.Products.Count > 0)
+    {
+        <div class="live-heading">
+            <h2>@Model.Query</h2>
+            <a href="@(page.Url())?q=@Uri.EscapeDataString(Model.Query)">View all @Model.Total →</a>
+        </div>
+        @await Html.PartialAsync("ProductList", Model.Products)
+    }
+    else
+    {
+        <h2>No products for “@Model.Query”</h2>
+        @await Component.InvokeAsync("DiscoveryRecommendations", new { currentPage = page, location = "Search overlay recovery", term = Model.Query })
+    }
+    @if (!storiesFirst && Model.Stories.Length > 0)
+    {
+        @await Html.PartialAsync("JournalLinks", Model.Stories)
+    }
+</div>

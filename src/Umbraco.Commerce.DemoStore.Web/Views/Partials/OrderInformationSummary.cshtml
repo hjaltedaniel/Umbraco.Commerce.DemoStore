@@ -11,17 +11,20 @@
             ? await UmbracoCommerceApi.GetCountryAsync(order.PaymentInfo.CountryId.Value)
             : null;
         
-        var shippingCountry = order.ShippingInfo.ShippingMethodId.HasValue
+        var shippingCountry = order.ShippingInfo.CountryId.HasValue
+            ? await UmbracoCommerceApi.GetCountryAsync(order.ShippingInfo.CountryId.Value)
+            : null;
+        var shippingMethod = order.ShippingInfo.ShippingMethodId.HasValue
             ? await UmbracoCommerceApi.GetShippingMethodAsync(order.ShippingInfo.ShippingMethodId.Value)
             : null;
         
         <div class="border border-gray-300 p-6 rounded mb-8">
-            <h3 class="text-xl font-medium mb-4">Contact Information</h3>
+            <h3 class="text-xl font-medium mb-4">Contact</h3>
             <p class="mb-4">@order.CustomerInfo.Email</p>
 
             <div class="flex w-full -mx-2">
                 <div class="flex-1 mx-2">
-                    <h3 class="text-xl font-medium mb-4">Billing Information</h3>
+                    <h3 class="text-xl font-medium mb-4">Billing address</h3>
                     <p class="">
                         <strong>@order.CustomerInfo.FirstName @order.CustomerInfo.LastName</strong>
                         <br />
@@ -37,20 +40,39 @@
                     </p>
                 </div>
                 <div class="flex-1 mx-2">
-                    <h3 class="text-xl font-medium mb-4">Shipping Information</h3>
-                    <p class="">
-                        <strong>@order.Properties["shippingFirstName"] @order.Properties["shippingLastName"]</strong>
-                        <br />
-                        @Html.Raw(string.Join("<br />", new string[] {
-                                order.Properties["shippingAddressLine1"],
-                                order.Properties["shippingAddressLine2"],
-                                order.Properties["shippingCity"],
-                                shippingCountry?.Name ?? "",
-                                order.Properties["shippingZipCode"]
-                            }
-                            .Where(x => !x.IsNullOrWhiteSpace())
-                            .Select(Html.Encode)))
-                    </p>
+                    @if (shippingMethod?.Alias == "pickup")
+                    {
+                        <h3 class="text-xl font-medium mb-4">Pickup</h3>
+                        <p>@await Html.PartialAsync("DemoPickup")</p>
+                    }
+                    else
+                    {
+                        <h3 class="text-xl font-medium mb-4">Delivery address</h3>
+                        @if (order.Properties["shippingSameAsBilling"] == "1")
+                        {
+                            <p>Same as billing address</p>
+                        }
+                        else
+                        {
+                            <p class="">
+                                <strong>@order.Properties["shippingFirstName"] @order.Properties["shippingLastName"]</strong>
+                                <br />
+                                @Html.Raw(string.Join("<br />", new string[] {
+                                        order.Properties["shippingAddressLine1"],
+                                        order.Properties["shippingAddressLine2"],
+                                        order.Properties["shippingCity"],
+                                        shippingCountry?.Name ?? "",
+                                        order.Properties["shippingZipCode"]
+                                    }
+                                    .Where(x => !x.IsNullOrWhiteSpace())
+                                    .Select(Html.Encode)))
+                            </p>
+                        }
+                        @if (shippingMethod != null)
+                        {
+                            <p class="mt-2">Delivery · @shippingMethod.Name</p>
+                        }
+                    }
                 </div>
             </div>
 

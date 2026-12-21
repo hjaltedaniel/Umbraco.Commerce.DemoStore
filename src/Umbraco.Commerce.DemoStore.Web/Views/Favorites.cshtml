@@ -1,0 +1,38 @@
+@using Umbraco.Commerce.DemoStore
+@using Umbraco.Commerce.DemoStore.Models
+@inherits UmbracoViewPage<HomePage>
+@{
+    Layout = "Page.cshtml";
+    ViewData["Favorites"] = true;
+    var remote = Context.RequestServices.GetService<Relewise.Client.ITracker>() != null;
+}
+<section class="favorites" data-url="@Url.Content("~/shop/favorites")"
+         data-engagement="@Url.Content("~/shop/engagement/")" data-storage="@(remote ? "relewise" : "local")">
+    @Html.AntiForgeryToken()
+    <header>
+        <h1>My <em>favorites</em></h1>
+        <svg viewBox="0 0 200 116" width="200" height="116" aria-hidden="true">
+            <g stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 96q68 23 153 0M33 95h120M54 49c2 30 16 42 32 46h24q25-9 29-46Z" fill="#faf4e9"/>
+                <path d="M139 55c34-16 24 24-10 24M61 57h71M79 42c-15-16 13-16 2-33M96 42c-7-10 11-13 6-24M116 42c-4-7 11-11 7-20"/>
+                <path d="M95 83q-20-15-9-18 5-1 9 5 5-8 11-4 7 5-11 17Z" fill="#4fd1c5"/>
+                <path d="M45 89Q24 78 19 54q25 8 26 35ZM43 89Q17 76 6 84q12 11 37 5ZM149 90q13-19 38-18-12 17-38 18Z" fill="#87c4a8"/>
+            </g>
+        </svg>
+    </header>
+    <p role="status">Loading favorites…</p>
+    <button type="button" class="favorites-retry" hidden>Try again</button>
+    <div class="favorite-lists"></div>
+    <div data-favorites-empty hidden>
+        <div>
+            <h2>Nothing saved yet</h2>
+            <p>Tap the heart on a product or story to keep it here.</p>
+            <a href="@(Model.Children<ProductsPage>().FirstOrDefault()?.Url())?shop=all">Shop all products →</a>
+            @if (TeaJournal.Root(Model) is { } journal)
+            {
+                <a href="@journal.Url()">Read the Tea Journal →</a>
+            }
+        </div>
+        <img src="/images/flight.jpg" alt="" />
+    </div>
+</section>

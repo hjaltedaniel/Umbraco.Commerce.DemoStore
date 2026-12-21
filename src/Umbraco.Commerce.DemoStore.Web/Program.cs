@@ -14,6 +14,7 @@ using Umbraco.Commerce.DemoStore;
 using Umbraco.Commerce.DemoStore.Models;
 using Umbraco.Engage.Infrastructure.Events;
 using Umbraco.Engage.Infrastructure.Personalization.Segments.Rules;
+using Umbraco.Forms.Core.Providers.Extensions;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 if (IPAddress.TryParse(builder.Configuration["Hosting:ReverseProxyAddress"], out var reverseProxyAddress))
@@ -42,11 +43,15 @@ if (!useEngage)
 
 var relewiseConfigured = builder.Configuration.GetSection("Relewise").Exists();
 builder.Services.AddScoped<StorefrontRecommendations>();
+builder.Services.AddScoped<TeaJournal>();
 builder.Services.AddKeyedTransient<ISearcher>("catalog-browsing", (services, _) =>
     services.GetRequiredService<IExamineSearcher>());
 
 var umbraco = builder.CreateUmbracoBuilder()
     .AddBackOffice()
+    .AddNotificationHandler<ContentSavingNotification, TastingFlightValidator>()
+    .AddNotificationHandler<ContentSavingNotification, ListingFacetValidator>()
+    .AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, ListingFacetSetup>()
     .AddWebsite()
     .AddDeliveryApi()
     .AddDemoStore(commerce =>
@@ -73,11 +78,13 @@ if (relewiseConfigured)
     if (useEngage)
     {
         builder.Services.AddTransient<INotificationAsyncHandler<MemberLogoutSuccessNotification>, RelewiseMemberLogoutHandler>();
+        umbraco.FormsWorkflows().Add<RelewiseEmailWorkflow>();
         builder.Services.AddSingleton<EngageProfileSync>();
     }
     builder.Services.AddTransient<CollectionBrandMapper>();
     builder.Services.AddAsyncValueConverter<TextAreaPropertyValueConverter>();
     builder.Services.AddAsyncValueConverter<CommerceMediaConverter>();
+    builder.Services.AddAsyncValueConverter<TastingNotesConverter>();
     umbraco.AddRelewise(options =>
     {
         options.UseContentKeysAsIds = true;
@@ -88,17 +95,24 @@ if (relewiseConfigured)
             product.AdditionalCategoriesFrom("categories");
             product.MapData("shortDescription");
             product.MapData("longDescription");
+            product.MapData("tastingNotes");
             product.MapData("images");
             product.VariantsFromChildren(ProductVariant.ModelTypeAlias, variant => variant.MapData("shortDescription"));
         });
         options.MapProduct(MultiVariantProductPage.ModelTypeAlias, product =>
         {
             product.MapCommerceFields(useLowestVariantPrice: true);
-            product.VariantsFromProperty("variants");
+            product.VariantsFromProperty("variants", variant =>
+                variant.MapData("image", field =>
+                {
+                    field.DataKey = "variantImage";
+                    field.UseConverter<CommerceMediaConverter>();
+                }));
             product.UseMapper<CollectionBrandMapper>();
             product.AdditionalCategoriesFrom("categories");
             product.MapData("shortDescription");
             product.MapData("longDescription");
+            product.MapData("tastingNotes");
             product.MapData("images");
         });
         options.MapProductCategory(CategoryPage.ModelTypeAlias, category =>
@@ -117,8 +131,10 @@ if (relewiseConfigured)
             search.AddProductProvider("relewise-products");
             search.AddProductProvider(ProductListingRequest.Provider, product =>
             {
+                product.Map(entity => entity.Id, ProductListingViewComponent.IdField);
                 product.Map(entity => entity.Brand, ProductListingViewComponent.BrandField);
                 product.Map(entity => entity.CategoryPaths, ProductListingViewComponent.CategoryField);
+                product.MapData<string[]>(ProductListingViewComponent.TastingNotesField);
                 product.Map(entity => entity.DisplayName, ProductListingViewComponent.NameField);
                 product.Map(entity => entity.SalesPrice, ProductListingViewComponent.PriceField);
                 product.ConfigureRequest((request, context) =>

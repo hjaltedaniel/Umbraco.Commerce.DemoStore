@@ -1,0 +1,8 @@
+@using Umbraco.Commerce.DemoStore
+@using System.Text.RegularExpressions
+@inherits UmbracoViewPage<string>
+@if (Regex.IsMatch(Model, @"\b(gifts?|presents?)\b(?!\s+cards?\b)", RegexOptions.IgnoreCase) &&
+    Umbraco.AssignedContentItem.GetCategoryPages().FirstOrDefault(c => c.Name == "Gift Sets & Selections") is { } gifts)
+{
+    <a class="gift-shortcut" href="@gifts.Url()">Browse gift sets &amp; selections →</a>
+}

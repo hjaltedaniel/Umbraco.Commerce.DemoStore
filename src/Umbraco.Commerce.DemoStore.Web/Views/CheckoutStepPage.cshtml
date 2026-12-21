@@ -9,7 +9,6 @@
 @{
     Layout = "Layout.cshtml";
     
-    var store = Model.GetStore();
     var order = await Model.GetCurrentOrderAsync();
     var paymentMethodId = order?.PaymentInfo?.PaymentMethodId;
     var paymentMethod = paymentMethodId.HasValue
@@ -23,43 +22,79 @@
     var checkoutPage = Model.GetCheckoutPage();
     var checkoutStepPages = checkoutPage?.Children().OfType<ICheckoutStepPage>().ToList() ?? [];
 
-    var storeImageUrl = store?.LogoImageUrl;
+    var combined = ViewData["CombinedPayment"] as bool? ??
+        (Model is CheckoutInformationPage or CheckoutConfirmationPage &&
+         checkoutStepPages.OfType<CheckoutShippingMethodPage>().Any(s =>
+            s.GetNextStep() is CheckoutPaymentMethodPage p && p.GetNextStep() is CheckoutReviewPage)
+         && await order!.SoleInvoiceAsync(UmbracoCommerceApi) != null);
+    if (combined) checkoutStepPages.RemoveAll(step => step is CheckoutPaymentMethodPage);
+    string Label(ICheckoutStepPage step) => step switch
+    {
+        CheckoutInformationPage => "Details",
+        CheckoutShippingMethodPage => combined ? "Delivery & payment" : "Delivery",
+        CheckoutReviewPage => "Review",
+        _ => step.ShortStepName ?? step.Name
+    };
+    var choosingShipping = Model is CheckoutInformationPage or CheckoutShippingMethodPage;
+    var choosingPayment = choosingShipping || Model is CheckoutPaymentMethodPage;
+    var stepNumber = checkoutStepPages.FindIndex(step => step.Id == Model.Id) + 1;
+    var beforeShipping = ViewData["BeforeShipping"] as decimal?;
+    var total = beforeShipping.HasValue
+        ? await new Amount(beforeShipping.Value, order!.CurrencyId).FormattedAsync()
+        : await order!.TransactionAmount.Value.FormattedAsync();
+    var totalLabel = beforeShipping.HasValue ? "Before shipping" : choosingPayment ? "Estimated total" : "Total";
+    var tax = order.TotalPrice.Value.Tax - (beforeShipping.HasValue ? order.ShippingInfo.TotalPrice.Value.Tax : 0);
 }
 
 @section head {
+    <link rel="stylesheet" href="~/islands/shop.css" asp-append-version="true" />
     @RenderSection("head", false)
 }
 
 @section foot {
-    <script src="https://cdn.jsdelivr.net/npm/jquery-validation@1.19.5/dist/jquery.validate.min.js"></script>
-    <script src="/scripts/checkout.js"></script>
+    <script type="module" src="~/islands/shop.js" asp-append-version="true"></script>
     @RenderSection("foot", false)
 }
 
-<div class="relative text-sm">
-
-    <!-- Faux column -->
-    <div class="absolute right-0 w-1/2 h-full lg:bg-gray-100"></div>
-
-    <!-- Layout -->
-    <div class="relative flex flex-col min-h-full max-w-6xl mx-auto lg:flex-row-reverse lg:flex-row">
-
-        @if (!string.IsNullOrWhiteSpace(storeImageUrl))
+<div class="checkout">
+    <header>
+        @await Html.PartialAsync("Brand")
+        <h1>Checkout</h1>
+        @if (Model.CanGoBack)
         {
-            <div class="bg-white p-8 text-center lg:hidden">
-                <a href="/"><img src="@(storeImageUrl.GetCropUrl(200))" class="inline-block" /></a>
-            </div>
+            <a class="edit-basket" href="@Model.GetCartPage()?.Url()">Edit basket</a>
         }
+    </header>
 
-        <a id="order-summary-toggle" href="#" class="flex items-center justify-between border-t border-b border-gray-300 bg-gray-100 lg:hidden">
+    <div class="checkout-layout">
+        <button type="button" id="order-summary-toggle" hidden aria-expanded="true" aria-controls="order-summary" class="flex items-center justify-between border-t border-b border-gray-300 bg-gray-100 lg:hidden">
             <span class="py-4 px-8 text-lg">
-                <span id="order-summary-toggle__text-closed"><i class="fa fa-shopping-cart mr-2"></i> Show Order Summary <i class="fa fa-angle-down ml-1"></i></span>
-                <span id="order-summary-toggle__text-open" class="hidden"><i class="fa fa-shopping-cart mr-2"></i> Hide Order Summary <i class="fa fa-angle-up ml-1"></i></span>
+                Order summary
+                @if (Model is CheckoutReviewPage && order.OrderLines.FirstOrDefault() is { } first)
+                {
+                    <small class="review-pack">
+                        @((int)first.Quantity) × @first.Name.PackLabel()
+                        @if (first.Attributes.Count > 0)
+                        {
+                            <text> · @string.Join(" / ", first.Attributes.Select(a => a.Value))</text>
+                        }
+                        @if (order.OrderLines.Count > 1)
+                        {
+                            <text> + @((int)(order.TotalQuantity - first.Quantity)) more</text>
+                        }
+                    </small>
+                }
             </span>
-            <span class="py-4 px-8 text-lg font-medium">@await order.TotalPrice.Value.FormattedAsync(x => x.WithoutTax)</span>
-        </a>
+            <span class="py-4 px-8 text-lg font-medium"><strong data-checkout-amount>@total</strong>
+                @if (choosingPayment)
+                {
+                    <small class="block" data-checkout-label>@totalLabel</small>
+                }
+            </span>
+        </button>
 
-        <div id="order-summary" class="hidden bg-gray-100 w-full p-8 lg:w-2/5 lg:border-l lg:block">
+        <aside id="order-summary" aria-label="Order summary">
+            <h2>Order summary</h2>
 
             <ul>
                 @foreach (var orderLine in order.OrderLines)
@@ -68,27 +103,22 @@
                         <div class="flex items-center">
 
                             <div class="flex flex-1 items-center">
-                                @*<img src="https://placehold.it/65" class="mr-4 rounded" />*@
-                                <span class="bg-gray-300 h-12 w-12 flex items-center justify-center rounded mr-4">
-                                    <i class="fa fa-coffee fa-lg"></i>
-                                </span>
+                                @if (Umbraco.Content(Guid.Parse(orderLine.ProductReference)) is { } node)
+                                {
+                                    @await Html.PartialAsync("BasketImage", node, new ViewDataDictionary(ViewData) { ["Variant"] = orderLine.ProductVariantReference })
+                                }
                                 <div>
-                                    @(orderLine.Name) x @((int)orderLine.Quantity)
-                                    <br />
-                                    <span class="text-xs text-gray-500">
-                                        @(orderLine.Sku)
-                                        @if (orderLine.Attributes.Count > 0)
-                                        {
-                                            foreach (var attr in orderLine.Attributes)
-                                            {
-                                                <text> / @(attr.Value)</text>
-                                            }
-                                        }
-                                    </span>
+                                    <strong>@orderLine.Name.PackLabel()</strong>
+                                    <span class="summary-quantity">Quantity @((int)orderLine.Quantity)</span>
+                                    @if (orderLine.Attributes.Count > 0)
+                                    {
+                                        <br />
+                                        <span class="text-sm">@string.Join(" / ", orderLine.Attributes.Select(attr => attr.Value))</span>
+                                    }
                                 </div>
                             </div>
 
-                            <div class="pl-4 font-medium">@(await orderLine.TotalPrice.WithoutAdjustments.FormattedAsync(x => x.WithoutTax))</div>
+                            <div class="pl-4 font-medium">@(await orderLine.TotalPrice.WithoutAdjustments.FormattedAsync(x => x.WithTax))</div>
 
                         </div>
                     </li>
@@ -99,26 +129,32 @@
 
             <div class="flex w-full justify-between items-center">
                 <div class="">Subtotal</div>
-                <div class="font-medium">@(await order.SubtotalPrice.WithoutAdjustments.FormattedAsync(x => x.WithoutTax))</div>
+                <div class="font-medium">@(await order.SubtotalPrice.WithoutAdjustments.FormattedAsync(x => x.WithTax))</div>
             </div>
 
-            @if (shippingMethod != null)
+            @if (Model is CheckoutShippingMethodPage && beforeShipping.HasValue)
+            {
+                <div class="flex justify-between mt-2" data-rate-preview hidden>
+                    <span></span><strong></strong>
+                </div>
+            }
+            @if (shippingMethod != null && !beforeShipping.HasValue)
             {
                 <div class="flex w-full justify-between items-center mt-2">
                     <div class="">
-                        Shipping via @(shippingMethod.Name)
+                        @(shippingMethod.Alias == "pickup" ? "Pickup" : $"{(choosingShipping ? "Estimated shipping" : "Shipping")} · {shippingMethod.Name}") @order.ShippingInfo.ShippingOption?.Name
                     </div>
-                    <div class="font-medium">@(await order.ShippingInfo.TotalPrice.WithoutAdjustments.FormattedAsync(x => x.WithoutTax))</div>
+                    <div class="font-medium">@(await order.ShippingInfo.TotalPrice.WithoutAdjustments.FormattedAsync(x => x.WithTax))</div>
                 </div>
             }
 
-            @if (paymentMethod != null && paymentMethod.Alias != "zeroValue")
+            @if (paymentMethod != null && paymentMethod.Alias != "zeroValue" && (!choosingPayment || order.PaymentInfo.TotalPrice.WithoutAdjustments.WithTax != 0))
             {
                 <div class="flex w-full justify-between items-center mt-2">
                     <div class="">
-                        Payment via @(paymentMethod.Name)
+                        @(choosingPayment ? "Estimated payment fee" : paymentMethod.Alias == "invoicing" ? "Invoice fee" : $"Payment · {paymentMethod.Name}")
                     </div>
-                    <div class="font-medium">@(await order.PaymentInfo.TotalPrice.WithoutAdjustments.FormattedAsync(x => x.WithoutTax))</div>
+                    <div class="font-medium">@(await order.PaymentInfo.TotalPrice.WithoutAdjustments.FormattedAsync(x => x.WithTax))</div>
                 </div>
             }
 
@@ -128,14 +164,14 @@
                 {
                     <div class="flex w-full justify-between items-center mt-2 ">
                         <div class="">Discounts</div>
-                        <div class="font-medium">@(await totalDiscount.FormattedAsync(x => x.WithoutTax))</div>
+                        <div class="font-medium">@(await totalDiscount.FormattedAsync(x => x.WithTax))</div>
                     </div>
                 }
             }
 
             <div class="flex w-full justify-between items-center mt-2">
-                <div class="">TAX</div>
-                <div class="font-medium">@(await order.TotalPrice.Value.FormattedAsync(x => x.Tax))</div>
+                <div class="">@(beforeShipping.HasValue ? "Included tax before shipping" : "Included tax")</div>
+                <div class="font-medium">@(await new Amount(tax, order.CurrencyId).FormattedAsync())</div>
             </div>
 
             @foreach (var giftCardAdjustment in order.TransactionAmount.Adjustments.OfType<GiftCardAdjustment>())
@@ -146,62 +182,46 @@
                 </div>
             }
 
-            <hr class="border-t border-gray-300 my-4" />
+            @if (!beforeShipping.HasValue || !IsSectionDefined("estimates"))
+            {
+                <hr class="border-t border-gray-300 my-4" />
 
-            <div class="flex w-full justify-between items-center">
-                <div class="font-medium text-base">Total</div>
-                <div class="font-medium text-2xl">@await order.TransactionAmount.Value.FormattedAsync()</div>
-            </div>
-
-        </div>
-
-        <div class="bg-white flex-1 p-8">
-
-            <div class="hidden lg:block">
-
-                <div class="bg-white p-8 text-center">
-                    @if (!string.IsNullOrWhiteSpace(storeImageUrl))
-                    {
-                        <a href="/"><img src="@(storeImageUrl.GetCropUrl(200))" class="inline-block" /></a>
-                    }
-                    else
-                    {
-                        <h1 class="text-3xl font-bold"><a href="/">@(store?.Name ?? "Unknown").</a></h1>
-                    }
+                <div class="flex w-full justify-between items-center">
+                    <div data-checkout-label>@totalLabel</div>
+                    <div class="font-medium text-2xl" data-checkout-amount aria-live="polite">@total</div>
                 </div>
+            }
+            @RenderSection("estimates", false)
 
-                <div class="mb-8">
-                    <ul class="flex justify-center">
-                        @{
-                            var passedStep = false;
-                            foreach (var item in checkoutStepPages.Select((s, i) => new { Step = s, Index = i }))
-                            {
-                                <li class="@(item.Index > 0 ? "pl-2" : "") flex items-baseline">
-                                    @if (item.Index > 0)
-                                    {
-                                        <i class="fa fa-angle-right text-gray-500 pr-2"></i>
-                                    }
-                                    @if (!passedStep && item.Step.Id != Model.Id && Model.CanGoBack)
-                                    {
-                                        <a href="@item.Step.Url()" class="hover:uc-text-color">@(item.Step.ShortStepName ?? item.Step.Name)</a>
-                                    }
-                                    else
-                                    {
-                                        <span class="@(item.Step.Id == Model.Id ? "font-bold" : "")">@(item.Step.ShortStepName ?? item.Step.Name)</span>
-                                    }
-                                </li>
-                                passedStep = passedStep || item.Step.Id == Model.Id;
-                            }
+        </aside>
+
+        <main>
+            <nav class="checkout-steps" aria-label="Checkout progress">
+                <p class="mobile-step">Step @stepNumber of @checkoutStepPages.Count · @Label(Model)</p>
+                <ul>
+                    @{
+                        var passedStep = false;
+                        foreach (var item in checkoutStepPages.Select((s, i) => new { Step = s, Index = i }))
+                        {
+                            <li class="@(!passedStep ? "reached" : null)">
+                                @if (!passedStep && item.Step.Id != Model.Id && Model.CanGoBack)
+                                {
+                                    <a href="@item.Step.Url()" class="hover:uc-text-color">@Label(item.Step)</a>
+                                }
+                                else
+                                {
+                                    <span aria-current="@(item.Step.Id == Model.Id ? "step" : null)">@Label(item.Step)</span>
+                                }
+                            </li>
+                            passedStep = passedStep || item.Step.Id == Model.Id;
                         }
-                    </ul>
-                </div>
-
-                @Html.ValidationSummary(true, "", new { @class = "hidden" })
-
-            </div>
+                    }
+                </ul>
+            </nav>
+            @Html.ValidationSummary(true, "", new { role = "alert" })
 
             @RenderBody()
-        </div>
+        </main>
     </div>
 
 </div>

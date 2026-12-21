@@ -1,0 +1,220 @@
+:root { --display: "Instrument Serif", Georgia, serif; }
+::selection { color: #241c16; background: #87e3d6; }
+.tasting-flight {
+    --wash: #f9e4dc;
+    margin-inline: calc(-1 * var(--edge));
+    padding-right: var(--edge);
+    background: var(--wash);
+    display: grid;
+    grid-template-columns: 52vw minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    column-gap: 4vw;
+    min-height: clamp(650px, 52vw, 880px);
+    border-bottom: var(--rule);
+}
+.tasting-flight[data-taste=citrus] { --wash: #ffecbb; }
+.tasting-flight[data-taste=spicy] { --wash: #f4c8ae; }
+.tasting-flight[data-taste=malty], .tasting-flight[data-taste=woody] { --wash: #edd7af; }
+.tasting-flight[data-taste=vegetal] { --wash: #e4edcc; }
+.tasting-flight[data-taste=smoky] { --wash: #e2dedd; }
+
+.flight-scene { position: relative; grid-row: 1 / 4; overflow: hidden; isolation: isolate; touch-action: pan-y pinch-zoom; }
+.flight-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.flight-photo:first-child { z-index: 1; }
+.flight-controls {
+    display: flex;
+    align-items: center;
+    position: absolute;
+    z-index: 3;
+    left: var(--edge);
+    bottom: 32px;
+    background: var(--paper);
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+.flight-controls button { display: grid; place-items: center; width: 58px; height: 48px; }
+.flight-controls button:first-child svg { transform: rotate(180deg); }
+.flight-controls button:hover { background: var(--mint); }
+.flight-controls button:focus-visible { outline-offset: -3px; }
+.flight-controls span { padding-inline: 8px; }
+.flight-title { justify-content: space-between; padding: 2vw 0 .8vw; border-bottom: 1px solid currentColor; }
+.flight-title h1 { font-size: 18px; font-weight: 600; }
+.tasting-flight:not([data-taste]) .compare { display: none; }
+.cups { display: grid; align-content: center; padding-block: 20px; }
+.cups a { display: flex; align-items: center; gap: .22em; font: 400 clamp(50px, 5.3vw, 106px)/1.07 var(--display); letter-spacing: -.035em; min-height: 46px; }
+.cups a::before {
+    content: "";
+    background: currentColor;
+    width: 0;
+    height: .54em;
+    clip-path: polygon(0 47%,88% 47%,52% 6%,58% 0,100% 50%,58% 100%,52% 94%,88% 53%,0 53%);
+    margin-left: -.22em;
+}
+.cups [aria-pressed=true] { font-style: italic; }
+.cups [aria-pressed=true]::before { width: .66em; margin-left: 0; }
+.cups a:not([aria-pressed=true]):hover span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .09em; }
+.tasting-flight .pick { display: grid; grid-template-columns: 1fr auto; gap: 14px; padding-block: 20px; border-top: 1px solid currentColor; }
+.tasting-flight .pick-tea { grid-column: 1 / -1; gap: 16px; }
+.tasting-flight .pick img { width: clamp(88px, 8.8vw, 144px); }
+.tasting-flight .pick h2 { font: 400 clamp(32px, 3.6vw, 60px)/1.05 var(--display); letter-spacing: -.025em; }
+.tasting-flight .pick-tea:hover h2 { text-decoration-thickness: 1px; text-underline-offset: .06em; }
+.tasting-flight .flight-unit { grid-column: 1 / -1; font: 14px/1.3 Arial, sans-serif; color: #584c40; }
+.tasting-flight .comparison[hidden] ~ .pick .flight-unit { display: none; }
+.tasting-flight .pick p { margin-top: 3px; font: 16px/1.3 Arial, sans-serif; }
+.tasting-flight .pack { grid-template-columns: auto auto; justify-content: start; gap: 4px 14px; }
+.tasting-flight .pack strong { font: 26px/1 var(--display); }
+.tasting-flight .buy { min-height: 48px; padding: 12px clamp(18px, 4vw, 70px); }
+.tasting-flight .shop-all { display: grid; align-items: center; padding: 4px; min-height: 44px; }
+.tasting-flight .picks .tea-rates { margin: 0 0 16px; font-size: 13px; justify-content: flex-start; }
+.tasting-flight:has(.comparison:not([hidden])) .flight-scene { position: sticky; top: 0; align-self: start; height: 100svh; }
+.tasting-flight .comparison { padding-block: 15px; }
+.tasting-flight .comparison h2 { font: italic 36px var(--display); margin: 0; }
+.store .tea-shelf h2, .tea-order h1, .bag-sheet h2, .tea-description h2, .store #catalog-search-heading { font-family: var(--display); }
+.tea-detail .tea-order h1 { font: italic clamp(60px, 7.5vw, 134px)/.96 var(--display); letter-spacing: -.025em; overflow-wrap: anywhere; }
+.store .tea-detail figure { background: #f2e7d6; mix-blend-mode: normal; position: relative; }
+.store .tea-detail .product-image { mix-blend-mode: normal; }
+@media (min-width: 761px) {
+    .tea-detail .product-image[src*="/9t1a4461.jpg"] { object-view-box: inset(14% 0 17% 31%); }
+}
+.store .tea-detail .tea-views { position: absolute; bottom: 46px; left: 18px; right: 18px; display: flex; flex-wrap: nowrap; gap: 8px; overflow: auto; margin: 0; padding: 5px; }
+.store .tea-detail .tea-views a { border: 2px solid var(--paper); width: clamp(50px, 4.8vw, 86px); flex-shrink: 0; }
+.store .tea-detail .tea-views img { width: 100%; }
+.store .tea-detail figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; background: var(--paper); }
+.gallery-pack { color: var(--ink); font-size: 14px; }
+.tea-detail figure figcaption { padding: 8px 14px; margin: 0; }
+.tea-order .pack-options .tea-option { border-color: #b6a58d; }
+.tea-order .pack-options .tea-option:has(:checked) { background: #c6f4e9; border-color: #16544d; box-shadow: none; }
+.tea-order .pack-options small { font-size: .82rem; }
+.tea-order .pack-options .tea-option:hover { border-color: #241c16; }
+@media (prefers-reduced-motion: no-preference) {
+    .tea-detail .product-image { view-transition-name: blendid-pack; }
+    ::view-transition-group(blendid-pack) { animation-duration: .45s; animation-timing-function: cubic-bezier(.16,1,.3,1); }
+    .tasting-flight { transition: background-color .48s ease; }
+    .cups a::before { transition: width .38s cubic-bezier(.16,1,.3,1), margin .38s ease; }
+    .tea-option, .buy, #add-to-cart { transition: background-color .18s ease, color .18s ease; }
+}
+@media (max-width: 900px) {
+    .tasting-flight { display: block; min-height: 0; padding: 0 var(--edge); }
+    .tasting-flight .flight-scene, .tasting-flight:has(.comparison:not([hidden])) .flight-scene {
+        position: relative;
+        margin-inline: calc(-1 * var(--edge));
+        height: clamp(248px, min(85vw, 40svh), 510px);
+    }
+    .flight-photo { object-position: center 38%; }
+    .flight-controls { bottom: 12px; }
+    .flight-controls button { width: 44px; height: 44px; }
+    .flight-controls span { font-size: 13px; padding: 0 4px; }
+    .flight-title { padding: 8px 0 0; }
+    .flight-title h1 { font-size: 16px; }
+    .cups { grid-template-columns: 1fr 1fr; gap: 0 12px; padding-block: 12px; }
+    .cups a { font-size: min(7.5vw, 52px); }
+    .tasting-flight .pick img { width: min(22vw, 96px); }
+    .cups [aria-pressed=true]::before { width: .5em; }
+    .tasting-flight .pick { padding: 14px 0; gap: 12px 6px; }
+    .tasting-flight .pick-tea { gap: 10px; }
+    .tasting-flight .pick small { font-size: 12px; }
+    .tasting-flight .pick p { font-size: 14px; }
+    .tasting-flight .pack { gap: 4px 7px; font-size: 14px; }
+    .tasting-flight .pack strong { font-size: 22px; }
+    .tea-detail .tea-order h1 { font-size: clamp(48px, 12vw, 68px); }
+}
+@media (max-width: 760px) {
+    .store .tea-detail figure { grid-template-columns: 1fr; }
+    .store .tea-detail figure { margin-inline: calc(-1 * var(--edge)); }
+    .store > .flex.border-b:has(+ .tea-detail) { padding-block: 9px; font-size: 13px; }
+    .store .tea-detail .product-image { max-width: none; height: clamp(220px, 31svh, 380px); object-position: 50% 58%; }
+    .tea-detail .tea-maker { margin-top: 8px; }
+    .tea-detail .tea-notes { margin-top: 4px; }
+    .tea-order .pack-options .tea-option { padding-block: 7px; }
+    .tea-order .pack-options legend { margin-block: 8px 5px; }
+    .tea-order .pack-options + .pack-options { margin-top: 3px; }
+    .store .tea-detail .tea-views { bottom: 38px; left: 2vw; }
+    .store .tea-detail .tea-views a { width: 44px; }
+    .store .tea-detail figcaption { font-size: 13px; padding-block: 4px; }
+}
+
+.heart, .engagement svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.mast nav .mast-favorites { justify-content: center; width: 44px; margin-inline: -9px; }
+.mast .mast-favorites[aria-current] svg, .favorite-lists button .heart,
+.engagement [aria-pressed=true] svg { fill: currentColor; }
+.mast .mast-favorites:is(:hover, [aria-current]), .engagement button:is(:hover, [aria-pressed=true]),
+.favorite-lists button, .favorites a:hover { color: #08655f; }
+
+.engagement { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(16px, 2vw, 28px); margin: 18px 0; }
+.engagement button {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    min-height: 44px;
+    font: 600 14px/1.2 "Helvetica Neue", Arial, sans-serif;
+}
+.engagement [value=Dislike] svg { transform: rotate(180deg); }
+.engagement [value=Favorite]::before { content: ""; height: 22px; border-left: var(--rule); margin-right: clamp(9px, 1.5vw, 21px); }
+.engagement [aria-pressed=true] span:first-of-type, .engagement [aria-pressed=false] span:last-of-type { display: none; }
+.engagement button:focus:not(:focus-visible) { outline: none; }
+.engagement button:disabled, .favorites [aria-busy=true] { opacity: .6; }
+.engagement [role=status]:not(:empty) { flex-basis: 100%; font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+    .engagement svg, .heart { transition: scale .18s ease; }
+    .engagement button:hover svg, button:hover .heart, .mast-favorites:hover .heart { scale: 1.1; }
+}
+
+.favorites > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #dcece1;
+    margin: 0 calc(-1 * var(--edge)) clamp(34px, 4vw, 66px);
+    padding: clamp(26px, 3.8vw, 58px) var(--edge);
+    border-bottom: var(--rule);
+}
+.favorites h1 { font: 400 clamp(50px, 8vw, 126px)/1 var(--display); letter-spacing: -.025em; }
+.favorites header svg { width: clamp(84px, 16vw, 245px); height: auto; }
+.favorites h2 { font: 400 clamp(38px, 3.8vw, 64px)/1.08 var(--display); }
+.favorites h2 span { vertical-align: top; font: 500 16px/1.8 Arial, sans-serif; color: #08655f; }
+.favorite-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 44px 7vw; }
+.favorite-lists h2 { padding-bottom: 18px; border-bottom: 1px solid; }
+.favorite-lists article { display: flex; gap: 10px; align-items: center; border-bottom: var(--rule); padding: 22px 0; }
+.favorite-lists button { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; }
+.favorite-lists button:hover .heart { fill: none; }
+.favorite-lists .product-card, .favorite-story { flex: 1; padding: 0; margin: 0; min-width: 0; }
+.favorite-lists .product-card .tea-link { display: grid; grid-template-columns: min(27%, 140px) 1fr; align-content: center; column-gap: 5%; }
+.favorite-lists .product-card .tea-link img { grid-row: span 3; align-self: center; width: 100%; margin: 0; max-width: 160px; }
+.favorite-lists .tea-price { border: 0; margin: 0; padding: 0; align-self: start; }
+.favorite-lists .tea-grower { align-self: end; }
+.favorite-lists .tea-link .tea-title, .favorite-story h3 { font: 400 clamp(28px, 2.5vw, 44px)/1.1 var(--display); margin: 5px 0 8px; }
+.favorite-lists .tea-note, .favorite-lists .pack-link { display: none; }
+.favorite-lists .tea-price, .favorite-story p { font-size: 15px; line-height: 1.5; color: #594f43; }
+.favorite-story small { font: bold 12px/1.4 Arial, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: #634f41; }
+[data-favorites-empty] { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 32px; }
+[data-favorites-empty] img { width: 100%; height: clamp(210px, 25vw, 420px); object-fit: cover; }
+[data-favorites-empty] p { margin: 16px 0 24px; font-size: 18px; }
+[data-favorites-empty] a, .favorites-retry { display: inline-block; padding: 12px 0; margin-right: 22px; font-weight: 600; border-bottom: 2px solid var(--mint); }
+@media (max-width: 800px) {
+    [data-favorites-empty] { grid-template-columns: 1fr; }
+    .mast nav .mast-favorites { margin-inline: -4px; }
+}
+@media (max-width: 430px) {
+    header.mast { padding-left: calc(var(--edge) + 39px); gap: 4px; }
+    header.mast nav { gap: 1px; }
+    header.mast .brand { font-size: 21px; gap: 3px; }
+    header.mast .brand svg { width: 23px; height: 23px; }
+    header.mast .journal-nav { font-size: 13px; }
+    .engagement { gap: 0 12px; }
+    .engagement button { font-size: 13px; gap: 5px; }
+}
+@media (max-width: 374px) {
+    header.mast .brand { font-size: 0; gap: 0; }
+}
+
+.engagement small { flex-basis: 100%; color: #584c40; font-size: 14px; }
+@media (max-width: 480px) {
+    .tea-order .tea-purchase { margin-top: 14px; }
+    .store .tea-detail .product-image { height: clamp(196px, 28svh, 290px); }
+}

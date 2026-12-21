@@ -1,0 +1,13 @@
+@using Umbraco.Commerce.DemoStore
+@inherits UmbracoViewPage<JournalStory[]>
+@if (Model.Length == 0) { return; }
+<section class="journal-shelf" aria-label="From the Tea Journal">
+    <a class="journal-all" href="@TeaJournal.Root(Model[0].Page)?.Url()">Tea Journal ↗</a>
+    @foreach (var story in Model)
+    {
+        <a class="journal-result" href="@story.Page.Url()">
+            <small>@story.Section.Name</small>
+            @story.Page.Name
+        </a>
+    }
+</section>

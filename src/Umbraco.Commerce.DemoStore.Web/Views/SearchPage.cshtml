@@ -1,12 +1,24 @@
+@using Umbraco.Commerce.DemoStore
 @inherits UmbracoViewPage<Umbraco.Commerce.DemoStore.Models.SearchPage>
 @{
+    if (Context.Request.GetTypedHeaders().Accept.Any(a => a.MediaType.Equals("text/vnd.blendid.live-search+html", StringComparison.OrdinalIgnoreCase)))
+    {
+        Layout = null;
+        ProductListingRequest.SetResponseHeaders(Context);
+        <div data-live-fragment>
+            @await Component.InvokeAsync("LiveSearch", new { currentPage = Model, selected = Context.Request.Query["preview"] == "1" })
+        </div>
+        return;
+    }
     Layout = "ProductListingPage.cshtml";
     var term = Context.Request.Query["q"].ToString().Trim();
 }
 
-<h1 id="catalog-search-heading" class="text-4xl font-heading leading-tight tracking-tight mt-6">@(term.Length == 0 ? "Search products" : $"Search results for “{term}”")</h1>
-<form action="@Model.Url()" method="get" class="@(term.Length == 0 ? "flex" : "hidden") mt-4 frm-secondary" role="search" aria-label="Product search">
-    <label for="catalog-search-term" class="catalog-visually-hidden">Search products</label>
-    <input id="catalog-search-term" class="flex-1 border p-3" type="search" name="q" placeholder="Search products" required data-live-search="page" />
-    <button type="submit" class="bg-gray-900 text-white px-4">Search</button>
-</form>
+<div class="catalog-search-header">
+    <h1 id="catalog-search-heading">Search the shop</h1>
+    <form action="@Model.Url()" method="get" class="catalog-search" role="search" aria-label="Shop search">
+        <label for="catalog-search-term" class="catalog-visually-hidden">Search products and stories</label>
+        <input id="catalog-search-term" type="search" name="q" value="@term" placeholder="Try Earl Grey" required data-live-search="page" />
+        <button type="submit">Search</button>
+    </form>
+</div>

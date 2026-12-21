@@ -1,11 +1,23 @@
 @using Umbraco.Commerce.DemoStore
 @inherits UmbracoViewPage<ProductListing>
+@inject TeaJournal Journal
 @{
     var query = Model.Query;
+    JournalStory[] stories = Model.IsSearch && query.Page == 1 && !Model.Failed && !Model.HasFilters
+        ? await Journal.SearchAsync(Umbraco.AssignedContentItem, Context, query.Term) : [];
+    var storiesFirst = Model.Total == 0 || TeaJournal.ReadingIntent(query.Term);
     var countText = Model.Total == 1 ? "1 product" : $"{Model.Total:N0} products";
 }
 
 <section id="catalog-listing" aria-label="Product listing">
+    @if (Model.IsSearch && query.Page == 1)
+    {
+        @await Html.PartialAsync("GiftShortcut", query.Term)
+    }
+    @if (storiesFirst && stories.Length > 0)
+    {
+        @await Html.PartialAsync("JournalLinks", stories)
+    }
     @if (Model.Failed)
     {
         <div class="catalog-message">
@@ -15,8 +27,12 @@
     }
     else if (!Model.IsSearch || query.Term.Length > 0)
     {
-        var visibleFacets = Model.Facets.Where(facet => facet.Options.Any(option => option.Count > 0 || option.Selected)).ToArray();
+        var visibleFacets = Model.Facets.Where(facet => facet.SliderMaximum > 0 || facet.Options.Any(option => option.Count > 0 || option.Selected)).ToArray();
         <form id="catalog-form" method="get" action="@query.Path">
+            @if (query.ShopAll)
+            {
+                <input type="hidden" name="shop" value="all" />
+            }
             @if (Model.IsSearch)
             {
                 <input type="hidden" name="q" value="@query.Term" />
@@ -28,7 +44,7 @@
 
             <div class="catalog-toolbar">
                 <p id="catalog-result-count" tabindex="-1">@countText</p>
-                <div class="catalog-sort">
+                <div class="catalog-sort" hidden="@(Model.Total == 0)">
                     <label for="catalog-sort">Sort by</label>
                     <select id="catalog-sort" name="sort">
                         <option value="relevance" selected="@(query.Sort == "relevance")">Relevance</option>
@@ -49,28 +65,56 @@
                 {
                     <details id="catalog-filters" class="catalog-filters" open>
                         <summary id="catalog-filter-toggle">
+                            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                <path d="M1 5h4m4 0h10M1 15h10m4 0h4"/><circle cx="7" cy="5" r="2"/><circle cx="13" cy="15" r="2"/>
+                            </svg>
                             Filters
                             @if (Model.HasFilters)
                             {
-                                <span>(@visibleFacets.Sum(facet => facet.Options.Count(option => option.Selected)))</span>
+                                <span>(@(visibleFacets.Sum(facet => facet.Options.Count(option => option.Selected)) + (query.HasPriceRange ? 1 : 0)))</span>
                             }
                         </summary>
+                        <button class="show-results" type="button" aria-controls="catalog-results">Show @countText</button>
                         @if (Model.HasFilters)
                         {
                             <a id="catalog-clear" class="catalog-clear" href="@query.Url(clearFilters: true)" data-listing-link>Clear filters</a>
                         }
                         @foreach (var facet in visibleFacets)
                         {
+                            var options = facet.Options.Where(option => option.Count > 0 || option.Selected).ToArray();
+                            var extra = facet.Limit > 0 && options.Skip(facet.Limit).Any(option => !option.Selected);
                             <fieldset>
                                 <legend>@facet.Label</legend>
-                                @foreach (var option in facet.Options.Where(option => option.Count > 0 || option.Selected))
+                                @if (facet.SliderMaximum > 0)
                                 {
-                                    var id = $"catalog-{facet.Name}-{option.Value}";
-                                    <label class="catalog-option" for="@id">
+                                    var min = query.MinPrice ?? 0;
+                                    var max = query.MaxPrice ?? facet.SliderMaximum;
+                                    <div class="catalog-price" data-symbol="@facet.CurrencySymbol">
+                                        <label for="catalog-minPrice">From <output for="catalog-minPrice">@facet.CurrencySymbol@min</output></label>
+                                        <input id="catalog-minPrice" type="range" min="0" max="@facet.SliderMaximum" name="minPrice" value="@min" form="catalog-form" />
+                                        <label for="catalog-maxPrice">To <output for="catalog-maxPrice">@(query.MaxPrice == null ? "Any price" : facet.CurrencySymbol + max)</output></label>
+                                        <input id="catalog-maxPrice" type="range" min="1" max="@facet.SliderMaximum" name="maxPrice" value="@max" form="catalog-form" />
+                                    </div>
+                                }
+                                @for (var index = 0; index < options.Length; index++)
+                                {
+                                    var option = options[index];
+                                    var id = $"catalog-{facet.Name}-{Uri.EscapeDataString(option.Value)}";
+                                    <label class="catalog-option" for="@id" data-extra="@(extra && index >= facet.Limit && !option.Selected ? "true" : null)">
                                         <input type="checkbox" form="catalog-form" name="@facet.Name" id="@id" value="@option.Value" checked="@option.Selected" />
-                                        <span>@option.Label</span>
+                                        <span>
+                                            @if (facet.Name == "tastingNotes" && TastingFlightProfiles.Profiles.TryGetValue(option.Value, out var profile))
+                                            {
+                                                <img width="38" height="38" loading="lazy" src="/images/flight/@(profile.Cup).webp" alt="" />
+                                            }
+                                            @option.Label
+                                        </span>
                                         <span class="catalog-option-count">@option.Count</span>
                                     </label>
+                                }
+                                @if (extra)
+                                {
+                                    <button type="button" class="catalog-more" id="more-@facet.Name" aria-expanded="false">Show more</button>
                                 }
                             </fieldset>
                         }
@@ -78,26 +122,45 @@
                     </details>
                 }
 
-                <div class="catalog-results">
-                    @if (Model.Products.Count > 0)
+                <div id="catalog-results" class="catalog-results" tabindex="-1">
+                    @if (!storiesFirst && stories.Length > 0)
+                    {
+                        <div class="product-grid">
+                            @foreach (var product in Model.Products)
+                            {
+                                @await Html.PartialAsync("ProductListItem", product)
+                            }
+                            @await Html.PartialAsync("JournalLinks", stories)
+                        </div>
+                    }
+                    else if (Model.Products.Count > 0)
                     {
                         @await Html.PartialAsync("ProductList", Model.Products)
                     }
                     else
                     {
                         <div class="catalog-message">
-                            <h2>No products found</h2>
+                            <h2>@(stories.Length == 0 ? "No products found" : stories.Length == 1 ? "One story found · No matching products" : "Stories found · No matching products")</h2>
                             @if (query.Page > 1 && Model.Total > 0)
                             {
                                 <a href="@query.Url()" data-listing-link>Go to the first page</a>
                             }
                             else if (Model.HasFilters)
                             {
-                                <p>Clear a filter to see more products.</p>
+                                <a href="@query.Url(clearFilters: true)" data-listing-link>Clear filters to see more products</a>
+                            }
+                            else if (stories.Length > 0)
+                            {
+                                var tea = stories.SelectMany(story => story.Links).Select(key => Umbraco.Content(key))
+                                    .OfType<Umbraco.Commerce.DemoStore.Models.IProductPage>().FirstOrDefault();
+                                if (tea != null)
+                                {
+                                    <a href="@tea.Url()">Shop @tea.Name from the journal →</a>
+                                }
                             }
                             else if (Model.IsSearch)
                             {
-                                <p>Try a different search term.</p>
+                                <p>Check the spelling or try a shorter name.</p>
                             }
                         </div>
                     }
@@ -119,5 +182,25 @@
                 </div>
             </div>
         </form>
+    }
+    @if (Model.IsSearch && !Model.Failed && !Model.HasFilters && Model.Total == 0)
+    {
+        <p class="search-alternatives">
+            <a href="@query.Path?q=Earl%20Grey" data-listing-link>Earl Grey</a>
+            <a href="@query.Path?q=Jasmine" data-listing-link>Jasmine</a>
+            @if (Umbraco.AssignedContentItem.GetHomePage().HasFlight())
+            {
+                <a href="/#flight">Shop by taste →</a>
+            }
+        </p>
+    }
+    @if (Model.IsSearch && !Model.Failed && Model.Total == 0 && (!Model.HasFilters || query.Term.Length > 0))
+    {
+        @await Component.InvokeAsync("DiscoveryRecommendations", new {
+            currentPage = Umbraco.AssignedContentItem,
+            location = query.Term.Length == 0 ? "Search start" : "Search recovery",
+            term = query.Term,
+            hasFilters = Model.HasFilters
+        })
     }
 </section>

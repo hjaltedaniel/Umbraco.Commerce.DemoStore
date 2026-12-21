@@ -1,26 +1,13 @@
-﻿@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Commerce.DemoStore.Models.IProductGroupPage>
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Commerce.DemoStore.Models.IProductGroupPage>
 
-@if (Model.Image != null)
+<div class="catalog-intro">
+    <h1>@Model.Name</h1>
+    @if (Model.Image != null)
+    {
+        <img src="@Model.Image.GetCropUrl(800, 320)" alt="" />
+    }
+</div>
+@if (!Model.Description.IsNullOrWhiteSpace() && !Model.Description.Contains("lorem ipsum", StringComparison.OrdinalIgnoreCase))
 {
-    <div class="relative bg-gray-800">
-
-        <img src="@Model.Image.Url()" alt="" class="w-full h-40 object-cover opacity-50" />
-
-        <div class="absolute inset-x-0 bottom-0 p-6">
-            <h1 class="text-white text-4xl font-heading tracking-tight leading-none">@Model.Name.</h1>
-        </div>
-    </div>
-}
-else
-{
-    <h1 class="text-4xl font-heading leading-tight tracking-tight mt-6">@Model.Name.</h1>
-}
-
-@if (!Model.Description.IsNullOrWhiteSpace())
-{
-    <div class="my-6">
-        <p class="mb-4">@Html.ReplaceLineBreaks(Model.Description)</p>
-    </div>
-
-    <hr class="mt-6 mb-1" />
+    <p class="catalog-description">@Html.ReplaceLineBreaks(Model.Description)</p>
 }

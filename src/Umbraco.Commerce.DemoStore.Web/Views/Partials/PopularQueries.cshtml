@@ -1,0 +1,8 @@
+@model string[]
+<p class="search-alternatives">
+    Popular searches
+    @foreach (var term in Model)
+    {
+        <a href="?q=@Uri.EscapeDataString(term)" data-listing-link>@term</a>
+    }
+</p>

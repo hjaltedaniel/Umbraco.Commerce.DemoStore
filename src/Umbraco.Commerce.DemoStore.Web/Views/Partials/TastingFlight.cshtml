@@ -1,0 +1,107 @@
+@using Umbraco.Commerce.DemoStore
+@using Umbraco.Commerce.DemoStore.Models
+@using Umbraco.Commerce.Extensions
+@inject StorefrontRecommendations Recommendations
+@inherits UmbracoViewPage<(HomePage Home, TastingFlight Flight, string Id)>
+@{
+    var (home, flight, id) = Model;
+    var picks = new List<(string Taste, string Cup, ProductPage Tea, ProductVariant Pack)>();
+    if (flight.Notes is not { Count: > 0 }) return;
+    var notes = flight.Notes.Select(block => block.Content).OfType<TastingNote>()
+        .Select(item => item.Note).OfType<string>().Where(TastingFlightProfiles.Profiles.ContainsKey).Distinct().ToArray();
+    var recommended = await Recommendations.GetFlightAsync(home, notes, Context);
+    var used = recommended.Values.Select(tea => tea.Key).ToHashSet();
+    foreach (var note in notes)
+    {
+        var profile = TastingFlightProfiles.Profiles[note];
+        if (!recommended.TryGetValue(note, out var tea))
+        {
+            bool Matches(ProductPage candidate) => !used.Contains(candidate.Key) &&
+                TastingFlightProfiles.CanServe(candidate, note);
+
+            tea = Umbraco.Content(profile.FallbackProduct) is ProductPage fallback && Matches(fallback)
+                ? fallback
+                : home.Descendants<ProductPage>().FirstOrDefault(Matches);
+            if (tea == null) continue;
+            used.Add(tea.Key);
+        }
+        picks.Add((note, profile.Cup, tea, tea.Children<ProductVariant>().First(p => ProductListingViewComponent.PackFormat(p.Name) != null)));
+    }
+    if (picks.Count == 0) return;
+    var productsUrl = home.Children<ProductsPage>().FirstOrDefault()?.Url();
+    var added = TempData["addedProductReference"]?.ToString();
+}
+
+<section id="@id" class="tasting-flight" aria-labelledby="@id-title">
+    <div class="flight-scene">
+        @foreach (var pick in picks)
+        {
+            <img src="/images/flight/@(pick.Cup).webp" width="800" height="800" alt="" class="flight-photo"
+                 fetchpriority="@(pick == picks[0] ? "high" : "low")" />
+        }
+        <div class="flight-controls"></div>
+    </div>
+    <div class="flight-title">
+        <h1 id="@id-title">Shop by taste</h1>
+        <div>
+            <button class="compare" aria-controls="@id-picks" aria-expanded="false" type="button">Compare all @picks.Count</button>
+        </div>
+    </div>
+    <div class="cups">
+        @foreach (var pick in picks)
+        {
+            <a class="@pick.Cup" href="#@id-@pick.Cup" aria-controls="@id-@pick.Cup">
+                <span>@pick.Taste</span>
+            </a>
+        }
+    </div>
+    <div class="picks" id="@id-picks" aria-live="polite">
+        <div class="comparison" hidden>
+            <h2 tabindex="-1">Compare @picks.Count teas</h2>
+            <button type="button">Back to cups ↑</button>
+        </div>
+        @Html.ValidationSummary()
+        @if (added != null && id == "flight")
+        {
+            <a class="added" role="status" href="@home.GetCartPage()?.Url()">Added @TempData["addedName"] to basket · View basket →</a>
+        }
+        @foreach (var (taste, cup, tea, pack) in picks)
+        {
+            var count = tea.Children<ProductVariant>().Count();
+            var loose = ProductListingViewComponent.PackFormat(pack.Name) == "loose-leaf"
+                && ProductListingViewComponent.ProductFormats(tea).Contains("loose-leaf");
+            var packName = loose && !pack.Name.Contains("loose", StringComparison.OrdinalIgnoreCase)
+                ? $"{pack.Name} loose leaf" : pack.Name.PackLabel();
+            var reference = pack.GetProductReference();
+            var price = await pack.CalculatePriceAsync(tea);
+            <article id="@id-@cup" class="pick" data-selected="@(added == reference ? "yes" : null)">
+                <a href="@(tea.Url())?pack=@Uri.EscapeDataString(reference)" class="pick-tea">
+                    <img src="@tea.PackImage(Umbraco, pack.Name, 320)" alt="" />
+                    <div><h2>@tea.Name</h2><small><strong class="your-pick" hidden>Your pick · </strong>@taste · @tea.Parent()?.Name</small>
+                    <p>@(TeaNotes.Get(tea.Sku) ?? tea.ShortDescription)</p></div>
+                </a>
+                <a class="pack" href="@(tea.Url())?pack=@Uri.EscapeDataString(reference)">
+                    @packName <strong>@(await price.FormattedAsync())</strong>
+                    @if (await PackComparison.UnitPriceAsync(pack.Name, price) is string unit)
+                    {
+                        <span class="flight-unit">@unit</span>
+                    }
+                    @if (count > 1)
+                    {
+                        <span class="pack-link">See all @count packs</span>
+                    }
+                </a>
+                @using (Html.BeginUmbracoForm("AddToCart", "CartSurface"))
+                {
+                    <input type="hidden" name="productReference" value="@reference" />
+                    <button class="buy" type="submit" aria-label="Add to basket · @tea.Name · @packName">Add to basket</button>
+                    @if (productsUrl != null)
+                    {
+                        <a class="shop-all" href="@(productsUrl)?shop=all&amp;tastingNotes=@Uri.EscapeDataString(taste)" aria-label="Shop all @taste teas">All @taste teas →</a>
+                    }
+                }
+            </article>
+        }
+        @await Html.PartialAsync("DeliveryRates", home)
+    </div>
+</section>

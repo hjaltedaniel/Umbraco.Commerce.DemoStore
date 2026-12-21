@@ -1,138 +1,156 @@
 ﻿@using Umbraco.Commerce.DemoStore;
 @using Umbraco.Commerce.DemoStore.Models;
 @using Umbraco.Commerce.Extensions;
+@using Umbraco.Commerce.Core.Models
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<IProductPage>
 @{
     Layout = "Page.cshtml";
 
     var multiVariantProductPage = Model as MultiVariantProductPage;
-    var isMultiVariantProduct = multiVariantProductPage != null;
+    var isMultiVariantProduct = multiVariantProductPage?.Variants is { Count: > 0 };
     var addedProductReference = TempData["addedProductReference"]?.ToString();
+    var requestedPack = addedProductReference ?? Context.Request.Query["pack"].ToString();
+    var packs = Model.Children<ProductVariant>();
+    var currentPack = packs.FirstOrDefault(v => v.GetProductReference() == requestedPack) ?? packs.FirstOrDefault();
+    var imageUrl = Model.PackImage(Umbraco, currentPack?.Name, 960);
+    // The Nemi Earl Grey gallery includes an in-context photograph of the bag canister.
+    var bagPhoto = Model.Sku == "NM002"
+        ? Model.Images?.FirstOrDefault(img => img.Url().EndsWith("/9t1a4461.jpg", StringComparison.OrdinalIgnoreCase))?.GetCropUrl(960, 960)
+        : null;
+    string? GalleryOverride(string? packName) =>
+        packName != null && ProductListingViewComponent.PackFormat(packName) == "bags" ? bagPhoto : null;
+    var notes = TeaNotes.Get(Model.Sku) ?? Model.ShortDescription;
+    if (string.IsNullOrWhiteSpace(notes))
+    {
+        var description = System.Net.WebUtility.HtmlDecode(Model.LongDescription?.ToString()?.StripHtml());
+        var end = description?.IndexOf('.') ?? -1;
+        notes = end is > 0 and < 220 ? description![..(end + 1)] : null;
+    }
 }
 
 @section foot {
-    
-    @if (!addedProductReference.IsNullOrWhiteSpace())
+    @if (isMultiVariantProduct)
     {
-        // Show notification when product was added to cart
-        
         <script>
-            document.addEventListener('DOMContentLoaded', function () {
-                Toastify({
-                    text: "Item successfully added to cart",
-                    duration: 3000,
-                    gravity: "bottom", // `top` or `bottom`
-                    position: 'center', // `left`, `center` or `right`
-                    backgroundColor: "#4fd1c5",
-                    className: "",
-                    stopOnFocus: true, // Prevents dismissing of toast on hover
-                }).showToast();
-            });
-        </script>
-    }
-
-    @if (isMultiVariantProduct && multiVariantProductPage!.Variants is { Count: > 0 })
-    {
-        // Update multi-variant product variant info dynamically
-        
-        <script>
-
-            // Create JS function to update variant info dynamically
-            var updateProductVariantInfo = function () {
-
-                // Convert selected values into a key value collection
-                var attributeValues = Array.from($("select[data-attribute]")).reduce(function (accumulator, currentValue) {
-                    accumulator[currentValue.dataset.attribute] = currentValue.value;
-                    return accumulator;
-                }, { });
-
-                // Construct the post data to pass to the API controller
-                var postData = {
-                    productNodeId: @Model.Id,
-                    attributes: attributeValues
+            let pendingVariant;
+            function updateProductVariantInfo() {
+                pendingVariant?.abort();
+                const attributes = {};
+                for (const select of document.querySelectorAll('select[data-attribute]')) {
+                    attributes[select.dataset.attribute] = select.value;
                 }
 
-                // Disable the add to cart button while loading
-                $("#add-to-cart").prop('disabled', true).css({ opacity: 0.2 });
-
-                // Fetch the variant data for the given attribute combination and update the UI accordingly
-                $.ajax({
-                    url: "/api/v1/demo-store/product-variants",
-                    type: "POST",
-                    data: JSON.stringify(postData),
-                    contentType: "application/json; charset=utf-8",
-                    dataType: "json",
-                    success: function (data) {
-                        if (data) {
-                            $("[data-variant-price]").text(data.priceFormatted);
-                            $("[name=productVariantReference]").val(data.productVariantReference);
-                            $(".product-image").attr("src", data.imageUrl);
-                            $("#add-to-cart").prop('disabled', false).css({ opacity: 1 });
-                        } else {
-                            $("[data-variant-price]").text("Unavailable");
-                            $("[name=productVariantReference]").val("");
-                            $(".product-image").attr("src", $(".product-image").data("defaultUrl"));
+                const image = document.querySelector('.product-image');
+                const price = $('[data-variant-price]');
+                const reference = $('[name=productVariantReference]');
+                const submit = $('#add-to-cart');
+                $('#variant-retry').hide();
+                submit.prop('disabled', true);
+                reference.val('');
+                price.text('Checking availability…');
+                if (image) image.src = image.dataset.defaultUrl;
+                pendingVariant = $.ajax({
+                    url: '/api/v1/demo-store/product-variants',
+                    type: 'POST',
+                    data: JSON.stringify({ productNodeId: @Model.Id, attributes }),
+                    contentType: 'application/json; charset=utf-8',
+                    timeout: 10000,
+                    success(data) {
+                        if (!data?.productVariantReference) {
+                            price.text('Unavailable. Try a different combination.');
+                            return;
                         }
+                        price.text(data.priceFormatted);
+                        reference.val(data.productVariantReference);
+                        if (image && data.imageUrl) image.src = data.imageUrl;
+                        submit.prop('disabled', false);
+                    },
+                    error(xhr, status) {
+                        if (status === 'abort') return;
+                        price.text('We couldn’t check this option. Please try again.');
+                        $('#variant-retry').show();
                     }
                 });
-
-                return false;
             }
-
-            // Update variant info on load
             updateProductVariantInfo();
-
         </script>
     }
 }
 
-<div class="pt-6">
-    <div class="md:flex mb-4">
-        <div class="w-full md:w-1/2 md:mr-6">
-            <img src="@(Model.GetPrimaryImage()?.GetCropUrl(500, 500) ?? "https://placehold.it/400x500")"
-                 data-default-url="@(Model.GetPrimaryImage()?.GetCropUrl(500, 500) ?? "https://placehold.it/400x500")"
-                 class="border w-full product-image" />
-            @if (Model.Images != null && Model.Images.Any())
-            {
-                <div class="flex flex-wrap -mx-2">
-                    @foreach (var img in Model.Images)
-                    {
-                        <a href="@(img.GetCropUrl(500, 500))" class="product-image__thumb w-1/3 px-2 pt-4">
-                            <img src="@img.GetCropUrl(150, 150)" class="border w-full" />
-                        </a>
-                    }
-                </div>
-            }
-            <div class="text-center text-gray-500 mt-4 rte trim">
-                @Model.GetCollectionPage()?.ImagesCredit
+<article class="tea-detail">
+    <figure id="tea-gallery">
+        @if (imageUrl != null)
+        {
+            <img src="@(GalleryOverride(currentPack?.Name) ?? imageUrl)" data-default-url="@imageUrl" alt="@Model.Parent()?.Name · @Model.Name"
+                 class="product-image" width="960" height="960" />
+        }
+        @if (Model.Images?.Count() > 1)
+        {
+            var index = 0;
+            <div class="tea-views">
+                @if (bagPhoto != null && imageUrl != null && imageUrl != Model.GetPrimaryImage()?.GetCropUrl(960, 960))
+                {
+                    <a href="@imageUrl" class="product-image__thumb" aria-label="Show @Model.Name pack">
+                        <img src="@Model.PackImage(Umbraco, currentPack?.Name, 160)" alt="" width="80" height="80" />
+                    </a>
+                }
+                @foreach (var img in Model.Images)
+                {
+                    index++;
+                    <a href="@img.GetCropUrl(960, 960)" class="product-image__thumb" aria-label="Show @Model.Name photo @index">
+                        <img src="@img.GetCropUrl(160, 160)" alt="" width="80" height="80" />
+                    </a>
+                }
             </div>
-        </div>
-        <div class="flex-1">
-            @using (Html.BeginUmbracoForm("AddToCart", "CartSurface"))
+        }
+        <figcaption>
+            @if (currentPack != null)
             {
-                <div class="py-10">
-                    <h1 class="text-2xl font-bold">@Model.Parent()?.Name - @Model.Name</h1>
-                    @{
-                        await RenderVariantsAsync(Model);
-                    }
-                </div>
-                <button id="add-to-cart" class="font-bold border-4 border-gray-900 px-6 py-3 mb-4 lg:w-1/2 hover:bg-teal-400 hover:border-teal-400 hover:text-white" type="submit">Add to Cart</button>
+                <strong class="gallery-pack">@currentPack.Name.PackLabel()</strong>
             }
-            <div class="flex">
-                <a href="#" class="mr-4 hover:text-teal-400"><i class="fa fa-facebook-square"></i> Share it</a>
-                <a href="#" class="mr-4 hover:text-teal-400"><i class="fa fa-twitter"></i> Tweet it</a>
-                <a href="#" class="mr-4 hover:text-teal-400"><i class="fa fa-pinterest"></i> Pin it</a>
+            <div class="rte trim">@Model.GetCollectionPage()?.ImagesCredit</div>
+        </figcaption>
+    </figure>
+    <div class="tea-order">
+        <p class="tea-maker">@Model.Parent()?.Name</p>
+        <h1>@Model.Name</h1>
+        @if (!string.IsNullOrWhiteSpace(notes))
+        {
+            <p class="tea-notes">@notes</p>
+        }
+        @using (Html.BeginUmbracoForm("AddToCart", "CartSurface"))
+        {
+            await RenderVariantsAsync(Model);
+            @Html.ValidationSummary()
+            @if (!addedProductReference.IsNullOrWhiteSpace())
+            {
+                <p class="tea-added" role="status">Added @TempData["addedName"] to basket · <a href="@Model.GetCartPage()?.Url()">View basket →</a></p>
+            }
+            <div class="tea-purchase">
+                <div class="pack-quantity">
+                    <button type="button" aria-label="Decrease quantity">−</button>
+                    <input type="number" name="quantity" aria-label="Quantity" value="1" min="1" required />
+                    <button type="button" aria-label="Increase quantity">+</button>
+                </div>
+                <button type="submit" id="add-to-cart" disabled="@isMultiVariantProduct">Add to basket</button>
             </div>
-        </div>
+            @if (Model is not ProductPage { IsGiftCard: true })
+            {
+                @await Html.PartialAsync("DeliveryRates", Model)
+            }
+        }
+        @await Html.PartialAsync("Engagement", Model)
     </div>
-    <hr class="my-6" />
-    <div>
-        <h2 class="text-2xl font-bold">Description</h2>
-        <div class="rte">
-            @Model.LongDescription
-        </div>
-    </div>
-</div>
+    @if (!string.IsNullOrWhiteSpace(Model.LongDescription?.ToString()))
+    {
+        <section class="tea-description">
+            <h2>About @Model.Name</h2>
+            <div class="rte">@Model.LongDescription</div>
+        </section>
+    }
+</article>
+
+@await Html.PartialAsync("JournalShelf", Model)
 
 @await Component.InvokeAsync("ProductRecommendations", new { currentPage = Model })
 
@@ -148,53 +166,63 @@
 
             var attrs = await multiVariantProductPage.Variants.GetInUseProductAttributesAsync();
 
+            var initial = multiVariantProductPage.Variants.First().Config.Attributes;
             foreach (var attr in attrs)
             {
-                <p class="mt-4">@(attr.Name)</p>
-                <select class="w-full border border-gray-300 p-2 mt-1" data-attribute="@(attr.Alias)" data-attribute-name="@(attr.Name)" onchange="updateProductVariantInfo()">
+                <label for="option-@attr.Alias">@(attr.Name)</label>
+                <select id="option-@attr.Alias" data-attribute="@(attr.Alias)" data-attribute-name="@(attr.Name)" onchange="updateProductVariantInfo()">
                     @foreach (var val in attr.Values)
                     {
-                        <!option value="@val.Alias">@(val.Name)</!option>
+                        <!option value="@val.Alias" @Html.Raw(initial[attr.Alias] == val.Alias ? "selected" : "")>@(val.Name)</!option>
                     }
                 </select>
             }
 
-            <p class="mt-4" data-variant-price></p>
+            <p role="status" data-variant-price></p>
+            <button type="button" id="variant-retry" style="display:none" onclick="updateProductVariantInfo()">Try again</button>
         }
         else
         {
             var childVariants = product.Children<ProductVariant>()?.ToList();
             if (childVariants is { Count: > 0 })
             {
-                // Simple variant product
-                
-                var isGiftCard = product is ProductPage { IsGiftCard: true };
-                if (isGiftCard)
+                if (childVariants.Count == 1)
                 {
-                    var selectedReference = addedProductReference ?? childVariants.FirstOrDefault()?.GetProductReference();
-
-                    <div class="gift-cards flex justify-start space-x-2 mt-4">
-                        @foreach (var variant in childVariants)
-                        {
-                            var productReference = variant.GetProductReference();
-
-                            <span class="relative">
-                                <input type="radio" class="form-radio absolute w-0 h-0" name="productReference" id="giftcard-@productReference" value="@productReference" @Html.Raw(selectedReference == productReference ? "checked=\"checked\"" : "")/>
-                                <label class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 cursor-pointer" for="giftcard-@productReference">@(await variant.CalculatePriceAsync().FormattedAsync())</label>
-                            </span>
-                        }
-                    </div>
+                    var pack = childVariants[0];
+                    @Html.Hidden("productReference", pack.GetProductReference())
+                    <p class="tea-pack">@pack.Name.PackLabel() <strong>@(await pack.CalculatePriceAsync().FormattedAsync())</strong></p>
+                    return;
                 }
-                else
-                {
-                    <select name="productReference" class="w-full border border-gray-300 p-2 mt-1">
-                        @foreach (var variant in childVariants)
-                        {
-                            var productReference = variant.GetProductReference();
 
-                            <!option value="@productReference" @Html.Raw(addedProductReference == productReference ? "selected=\" selected\"" : "")>@(variant.Name) - @(await variant.CalculatePriceAsync().FormattedAsync())</!option>
-                        }
-                    </select>
+                var selectedReference = currentPack?.GetProductReference();
+                var isGiftCard = product is ProductPage { IsGiftCard: true };
+                var packs = childVariants.GroupBy(v => isGiftCard ? "Gift card value" : PackComparison.Format(v.Name) ?? "Choose an option");
+                @foreach (var group in packs)
+                {
+                    var compareUnits = group.Key is "Tea bags" or "Loose leaf";
+                    <fieldset class="@(compareUnits ? "pack-options" : null)">
+                        <legend>@group.Key</legend>
+                        <div>
+                            @foreach (var variant in group)
+                            {
+                                var reference = variant.GetProductReference();
+                                <label class="tea-option">
+                                    <input type="radio" name="productReference" data-image="@product.PackImage(Umbraco, variant.Name, 960)" data-gallery="@GalleryOverride(variant.Name)"
+                                           value="@reference" checked="@(selectedReference == reference)" required />
+                                    @if (!isGiftCard)
+                                    {
+                                        <span>@variant.Name.PackLabel()</span>
+                                    }
+                                    @{ var price = await variant.CalculatePriceAsync(); }
+                                    <strong>@(await price.FormattedAsync())</strong>
+                                    @if (compareUnits && await PackComparison.UnitPriceAsync(variant.Name, price) is string unit)
+                                    {
+                                        <small>@unit</small>
+                                    }
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
                 }
             }
             else

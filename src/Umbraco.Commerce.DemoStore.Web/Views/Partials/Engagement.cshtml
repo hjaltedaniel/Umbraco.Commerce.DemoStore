@@ -1,0 +1,27 @@
+@using Umbraco.Cms.Core.Models.PublishedContent
+@inherits UmbracoViewPage<IPublishedContent>
+@{
+    var remote = Context.RequestServices.GetService<Relewise.Client.ITracker>() != null;
+}
+<div role="group" class="engagement" aria-label="Your preferences for @Model.Name"
+      data-url="@Url.Content($"~/shop/engagement/{Model.Key:D}")" data-storage="@(remote ? "relewise" : "local")" hidden>
+    @if (remote)
+    {
+        @Html.AntiForgeryToken()
+    }
+    @foreach (var action in new[] { "Like", "Dislike" })
+    {
+        <button type="button" value="@action" aria-pressed="false" disabled>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 10v11H3V10h4l4-5 1-3c3 0 4 2 2 7h5a2 2 0 0 1 2 2.5l-1.6 7.8A2 2 0 0 1 17.4 21H7"/>
+            </svg>
+            @action
+        </button>
+    }
+    <button type="button" value="Favorite" aria-label="Save to favorites" aria-pressed="false" disabled>
+        @await Html.PartialAsync("Heart")
+        <span>Save to favorites</span><span>Saved</span>
+    </button>
+    <small>Like or dislike to rate this @(Model is Umbraco.Commerce.DemoStore.Models.IProductPage ? "product" : "story"). Save it to find it in Favorites.</small>
+    <span role="status"></span>
+</div>

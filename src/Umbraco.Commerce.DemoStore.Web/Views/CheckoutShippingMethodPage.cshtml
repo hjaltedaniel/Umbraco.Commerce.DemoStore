@@ -1,5 +1,7 @@
 ﻿@using Umbraco.Commerce.Core.Api
+@using Umbraco.Commerce.Core.Models
 @using Umbraco.Commerce.DemoStore
+@using Umbraco.Commerce.DemoStore.Models
 @using Umbraco.Commerce.Extensions
 @inject IUmbracoCommerceApi UmbracoCommerceApi
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Commerce.DemoStore.Models.CheckoutShippingMethodPage>
@@ -20,14 +22,21 @@
     var shippingMethods = await UmbracoCommerceApi.GetShippingMethodsAllowedInAsync(order!.ShippingInfo.CountryId!.Value).ToListAsync();
     var shippingMethodsRates = await Task.WhenAll(shippingMethods.Select(sm => sm.TryCalculateRatesAsync()));
     
+    var showTotals = !order.DiscountCodes.Any() && !order.GiftCards.Any() && order.ShippingInfo.TotalPrice.Adjustments.Count == 0;
+    var beforeShipping = order.TransactionAmount.Value.Value - order.ShippingInfo.TotalPrice.Value.WithTax;
+    if (showTotals) ViewData["BeforeShipping"] = beforeShipping;
+
     var nextStep = Model.GetNextStep();
+    var combine = nextStep is CheckoutPaymentMethodPage payment &&
+        payment.GetNextStep() is CheckoutReviewPage && await order.SoleInvoiceAsync(UmbracoCommerceApi) != null;
+    ViewData["CombinedPayment"] = combine;
 }
 
 @using (Html.BeginUmbracoForm("UpdateOrderShippingMethod", "CheckoutSurface"))
 {
     <input type="hidden" name="nextStep" value="@(nextStep?.Key)" />
 
-    <h3 class="text-xl font-medium mb-4">Shipping Method</h3>
+    <h2 class="text-xl font-medium mb-4">Choose delivery</h2>
     <ul class="border border-gray-300 rounded">
         @foreach (var item in shippingMethods.Select((sm, i) => new { ShippingMethod = sm, Index = i }))
         {
@@ -58,19 +67,36 @@
                         }
                     }
 
+                    var estimate = showTotals
+                        ? (await new Amount(beforeShipping + rate.Value.WithTax, order.CurrencyId).FormattedAsync()).ToString()
+                        : null;
                     <li class="border-gray-300 @(item.Index > 0 ? "border-t " : "")">
                         <label class="flex items-center py-4 px-4 cursor-pointer hover:bg-gray-100">
                             <input name="shippingMethod" type="radio" value="@item.ShippingMethod.Id" class="mr-3" required
-                                   data-option-id="@rate.Option?.Id"
+                                   data-option-id="@rate.Option?.Id" data-estimate="@estimate" data-method="@item.ShippingMethod.Name @rate.Option?.Name" data-cost="@(await rate.Value.FormattedAsync(x => x.WithTax))"
                             @Html.Raw(isSelected ? " checked=\"checked\"" : "") />
                             <span class="font-medium">
                                 @(item.ShippingMethod.Name)
+                                @if (item.ShippingMethod.Alias == "pickup")
+                                {
+                                    <small class="block">@await Html.PartialAsync("DemoPickup")</small>
+                                }
+                                else if (item.ShippingMethod.Alias is "royalMail" or "inHouseCourier")
+                                {
+                                    <small class="block">Demo delivery · @(item.ShippingMethod.Alias == "royalMail" ? "2–3 working days" : "Next working day")</small>
+                                }
                                 @if (rate.Option != null)
                                 {
                                     <text> - @rate.Option.Name</text>
                                 }
                             </span>
-                            <span class="flex-1 text-right">@(await rate.Value.FormattedAsync())</span>
+                            <span class="flex-1 text-right">
+                                @(await rate.Value.FormattedAsync(x => x.WithTax))
+                                @if (showTotals)
+                                {
+                                    <small class="block">Estimated total @estimate</small>
+                                }
+                            </span>
                         </label>
                     </li>
                 }
@@ -80,5 +106,13 @@
 
     <input type="hidden" name="shippingOptionId" value="@(selectedShippingOptionId)" />
 
+    @if (combine)
+    {
+        <input type="hidden" name="useInvoice" value="true" />
+        <section class="invoice-note">
+            <h2>Demo invoice · No payment due</h2>
+            <p>You’ll review the total before placing your test order.</p>
+        </section>
+    }
     @await Html.PartialAsync("CheckoutPrevNext")
 }

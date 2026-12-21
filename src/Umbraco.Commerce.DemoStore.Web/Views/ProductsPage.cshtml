@@ -1,8 +1,23 @@
-﻿@using Umbraco.Commerce.DemoStore.Models;
+﻿@using Umbraco.Commerce.DemoStore
+@using Umbraco.Commerce.DemoStore.Models;
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Commerce.DemoStore.Models.ProductsPage>
 @{
+    if (Context.Request.Query["shop"] == "all")
+    {
+        Layout = "ProductListingPage.cshtml";
+        <div class="catalog-intro"><h1>Shop all</h1><img src="/images/flight.jpg" alt="" /></div>
+        return;
+    }
     Layout = "Page.cshtml";
 }
 
-@await Html.PartialAsync("Intro")
+<h1>Shop by collection</h1>
+<p class="search-alternatives">
+    <a href="/categories/">Browse tea types</a>
+    @if (Model.GetHomePage().HasFlight())
+    {
+        <a href="/#flight">Shop by taste →</a>
+    }
+</p>
 @await Html.PartialAsync("ProductGroupList", Model.Children().OfType<IProductGroupPage>())
+@await Component.InvokeAsync("DiscoveryRecommendations", new { currentPage = Model, location = "Collection directory" })

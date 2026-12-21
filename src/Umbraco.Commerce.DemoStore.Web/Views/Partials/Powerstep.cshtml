@@ -1,0 +1,29 @@
+@using Umbraco.Commerce.DemoStore
+@using Umbraco.Commerce.DemoStore.Models
+@using Umbraco.Commerce.Extensions
+@inherits UmbracoViewPage<IReadOnlyList<IProductPage>>
+
+@foreach (var product in Model.OfType<ProductPage>())
+{
+    var pack = product.Children<ProductVariant>().FirstOrDefault();
+    var reference = pack?.GetProductReference() ?? product.GetProductReference();
+    var image = product.PackImage(Umbraco, pack?.Name, 320);
+    if (image == null) continue;
+    var price = pack == null ? await product.CalculatePriceAsync() : await pack.CalculatePriceAsync(product);
+    var link = pack == null ? product.Url() : product.Url() + "?pack=" + Uri.EscapeDataString(reference);
+    <div class="bag-offer">
+        <a href="@link">
+            <img src="@image" alt="" />
+            <span>
+                <small>@product.Parent()?.Name</small>
+                <strong>@product.Name</strong>
+                @if (pack != null && !product.IsGiftCard) { <span>@pack.Name.PackLabel() · </span> }@(await price.FormattedAsync())
+            </span>
+        </a>
+        @using (Html.BeginUmbracoForm("AddToCart", "CartSurface"))
+        {
+            <input type="hidden" name="productReference" value="@reference" />
+            <button type="submit" aria-label="Add @product.Name @pack?.Name.PackLabel() to basket">+ Add</button>
+        }
+    </div>
+}

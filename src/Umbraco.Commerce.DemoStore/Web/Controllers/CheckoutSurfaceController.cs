@@ -12,6 +12,7 @@ using Umbraco.Commerce.Core;
 using Umbraco.Commerce.Core.Api;
 using Umbraco.Commerce.Core.Models;
 using Umbraco.Commerce.DemoStore.Web.Dtos;
+using Umbraco.Commerce.DemoStore.Models;
 using Umbraco.Commerce.Extensions;
 
 namespace Umbraco.Commerce.DemoStore.Web.Controllers;
@@ -43,7 +44,7 @@ public class CheckoutSurfaceController(
         }
         catch (ValidationException ex)
         {
-            ModelState.AddModelError("", "Failed to redeem discount code");
+            ModelState.AddModelError("code", "We couldn’t apply that code. Check it and try again.");
 
             return CurrentUmbracoPage();
         }
@@ -67,7 +68,7 @@ public class CheckoutSurfaceController(
         }
         catch (ValidationException ex)
         {
-            ModelState.AddModelError("", "Failed to redeem discount code");
+            ModelState.AddModelError("code", "We couldn’t remove that code. Please try again.");
 
             return CurrentUmbracoPage();
         }
@@ -129,7 +130,7 @@ public class CheckoutSurfaceController(
         return RedirectToCurrentUmbracoPage();
     }
 
-    public async Task<IActionResult> UpdateOrderShippingMethod(UpdateOrderShippingMethodDto model)
+    public async Task<IActionResult> UpdateOrderShippingMethod(UpdateOrderShippingMethodDto model, bool useInvoice = false)
     {
         try
         {
@@ -139,6 +140,8 @@ public class CheckoutSurfaceController(
                 var order = await commerceApi.GetCurrentOrderAsync(store.Id)!
                     .AsWritableAsync(uow);
 
+                // Commerce invalidates calculated prices as soon as the shipping method changes.
+                var eligibleInvoice = useInvoice ? await order.SoleInvoiceAsync(commerceApi) : null;
                 if (!string.IsNullOrWhiteSpace(model.ShippingOptionId))
                 {
                     var shippingMethod = await commerceApi.GetShippingMethodAsync(model.ShippingMethod);
@@ -148,6 +151,15 @@ public class CheckoutSurfaceController(
                 else
                 {
                     await order.SetShippingMethodAsync(model.ShippingMethod);
+                }
+
+                if (useInvoice && CurrentPage is CheckoutShippingMethodPage shipping &&
+                    shipping.GetNextStep() is CheckoutPaymentMethodPage payment &&
+                    payment.GetNextStep() is CheckoutReviewPage review &&
+                    eligibleInvoice is Guid invoice)
+                {
+                    await order.SetPaymentMethodAsync(invoice);
+                    model.NextStep = review.Key;
                 }
 
                 await commerceApi.SaveOrderAsync(order);

@@ -29,10 +29,9 @@ public sealed class HomeRecommendationsViewComponent(
     private const string PopularSearchTerms = "Popular Search Terms";
     private static readonly TimeSpan PopularityWindow = TimeSpan.FromDays(14);
 
-    public async Task<IViewComponentResult> InvokeAsync(HomePage currentPage)
+    public async Task<IViewComponentResult> InvokeAsync(HomePage currentPage, IEnumerable<BlockListItem> blocks)
     {
-        if (currentPage.Value<BlockListModel>("recommendations") is not { Count: > 0 } blocks
-            || services.GetService<IRecommender>() is not { } recommender)
+        if (services.GetService<IRecommender>() is not { } recommender)
         {
             return Content(string.Empty);
         }
