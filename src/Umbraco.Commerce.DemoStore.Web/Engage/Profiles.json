@@ -1,0 +1,101 @@
+{
+  "Personas": {
+    "Key": "eae53fb8-c38f-4108-9200-9bb33ce61163",
+    "Title": "Blendid tea shoppers",
+    "Description": "Dominant tea shopping interest",
+    "MinimumParticipationScoreThreshold": 5,
+    "MinimumDeviation": 2,
+    "Items": [
+      {
+        "Key": "d96d8e7b-279e-441b-974d-d49f5b695f57",
+        "Title": "Everyday Drinker",
+        "Description": "Returns to familiar black teas, breakfast blends and everyday favourites.",
+        "Color": "#9B542A",
+        "SegmentKey": "3b5385cf-b291-464d-ba2e-a4794213d286",
+        "SegmentName": "Everyday tea regulars",
+        "RuleKey": "1c2c7ebe-cf36-46c9-8747-c1ddd2729ff6"
+      },
+      {
+        "Key": "9045c771-d418-4c63-9a9b-f6a6ccce2578",
+        "Title": "Tea Explorer",
+        "Description": "Explores origins, unusual leaves, comparisons and guided tastings.",
+        "Color": "#246379",
+        "SegmentKey": "e4217983-c9d5-4d84-b2f2-699682545f4d",
+        "SegmentName": "Curious tea explorers",
+        "RuleKey": "ec3d8832-e952-42be-b2f8-f9bd68ba1585"
+      },
+      {
+        "Key": "1faa3a3f-8da7-4d74-97f9-cedaa60d8e0a",
+        "Title": "Herbal Fan",
+        "Description": "Looks for fruit infusions, herbal blends and rooibos.",
+        "Color": "#427744",
+        "SegmentKey": "a43671aa-e8ec-414f-83a3-3218884a41be",
+        "SegmentName": "Herbal and fruit fans",
+        "RuleKey": "77eaeaaf-64ce-43c3-a6f4-f650821efc50"
+      },
+      {
+        "Key": "cd979cdf-6bda-43ff-a062-29311574698f",
+        "Title": "Gift Shopper",
+        "Description": "Chooses tea for someone else, from gift guides to boxed selections.",
+        "Color": "#B33D62",
+        "SegmentKey": "7615b12a-ff03-4a2f-bf27-d4cc2ea8ad5a",
+        "SegmentName": "Tea gift shoppers",
+        "RuleKey": "95bb7a7d-c134-4e79-a683-52486c4fcdfe"
+      },
+      {
+        "Key": "6fffad78-5349-4a4a-94e6-115f95368666",
+        "Title": "Home Brewer",
+        "Description": "Experiments with brewing methods, teaware and recipes.",
+        "Color": "#7652A2",
+        "SegmentKey": "0681dd42-5336-4a92-b49f-e59f7717ab1f",
+        "SegmentName": "Home brewing enthusiasts",
+        "RuleKey": "30258b3c-6109-46b1-8461-1c95fc9f72f0"
+      }
+    ]
+  },
+  "Journey": {
+    "Key": "3937e35a-5587-4462-8bcf-4e09c145f7a2",
+    "Title": "Blendid tea journey",
+    "Description": "From first discovery to brewing at home",
+    "MinimumParticipationScoreThreshold": 5,
+    "MinimumDeviation": 1,
+    "Items": [
+      {
+        "Key": "3050dc4d-1cdd-4e4c-8c82-789511d1aa04",
+        "Title": "Discover",
+        "Description": "Find inspiration in the journal and explore the shop.",
+        "Color": "#9B542A",
+        "SegmentKey": "1e1dca08-f47d-4a20-a09c-3f0206ffebd4",
+        "SegmentName": "Discovering Blendid",
+        "RuleKey": "1d2d91ff-996d-42c1-b698-387e94aedb30"
+      },
+      {
+        "Key": "1fde107a-fa25-4b10-b457-595a8ad7e009",
+        "Title": "Compare",
+        "Description": "Narrow the choice through comparisons, categories, brands and product details.",
+        "Color": "#246379",
+        "SegmentKey": "429a337a-036d-4278-a54e-d30fd9e697e2",
+        "SegmentName": "Comparing teas",
+        "RuleKey": "5c55bbf9-587f-4c03-914d-4e5f459769e7"
+      },
+      {
+        "Key": "7933eea4-c14d-4371-b49b-5d18fa82fdbc",
+        "Title": "Buy",
+        "Description": "Review a basket and complete checkout.",
+        "Color": "#427744",
+        "SegmentKey": "ed22d3c3-f1db-4aea-916d-447596bc5606",
+        "SegmentName": "Ready to order",
+        "RuleKey": "e12b7811-d6ab-4662-9307-ce8f3cda9bdf"
+      },
+      {
+        "Key": "a5d3c01a-6120-4e1a-b46c-5e605088c8a8",
+        "Title": "Enjoy",
+        "Description": "Brew a purchase, check an order or find aftercare.",
+        "Color": "#B33D62",
+        "SegmentKey": "702eac78-52fa-4f8e-b17f-cfb2a0005ed2",
+        "SegmentName": "Brewing and aftercare",
+        "RuleKey": "e9360d85-86ad-484f-ba28-78c1d60a6815"
+      }
+    ]
+  }
+}

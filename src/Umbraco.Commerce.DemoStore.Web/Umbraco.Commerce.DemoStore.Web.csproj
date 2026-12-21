@@ -22,6 +22,11 @@
         <PackageReference Include="Umbraco.Cms" Version="19.0.0" />
         <PackageReference Include="Umbraco.Commerce" Version="19.0.0" />
         <PackageReference Include="Umbraco.Commerce.Portal" Version="19.0.0" />
+        <PackageReference Include="Umbraco.Engage" Version="19.0.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Content Include="Engage/Scores.csv" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

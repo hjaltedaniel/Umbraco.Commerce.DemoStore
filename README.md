@@ -49,6 +49,46 @@ The bundled database is the upstream demo seed. To enable the optional home page
 3. Add a **Recommendations** property (`recommendations`) to the **Home Page** document type. Use a Block List that allows the **Recommendation** element.
 4. In **Content**, add the blocks you want to the home page and publish it. For example, add **Popular Products** and **Popular Brands** with three results each.
 
+## Umbraco Engage and Relewise
+
+The web project includes Umbraco Engage 19.0.0. Use a SQL Server copy of the store for both Umbraco and Engage. The CMS catalogue and media are deployed separately. Preserve the Umbraco document GUIDs when moving the content. To use an existing SQL Server copy locally, set both values before starting the Development profile. Keep credentials out of source control.
+
+```sh
+dotnet user-secrets set "ConnectionStrings:umbracoDbDSN" "<SQL Server connection string>" --project src/Umbraco.Commerce.DemoStore.Web
+dotnet user-secrets set "ConnectionStrings:umbracoDbDSN_ProviderName" "Microsoft.Data.SqlClient" --project src/Umbraco.Commerce.DemoStore.Web
+```
+
+### Deploy the Blendid profiles
+
+1. Configure the target SQL Server store. In a container set `ConnectionStrings__umbracoDbDSN` and `ConnectionStrings__umbracoDbDSN_ProviderName=Microsoft.Data.SqlClient`. Start the site normally once to finish package migrations. Import the Blendid content if needed.
+2. Stop the site and run the seed once from the published app directory with the same database settings. For Docker, pass `--seed-engage` as the argument to the image entrypoint.
+
+   ```sh
+   dotnet Umbraco.Commerce.DemoStore.Web.dll --seed-engage
+   ```
+
+   From the repository root in Development, use `dotnet run --project src/Umbraco.Commerce.DemoStore.Web -- --seed-engage`.
+
+3. Check the match count, then start the site normally. The complete catalogue matches 3,711 GUIDs, with 3,811 persona scores and 3,711 journey scores. The smaller store in this branch matches 189. The importer skips missing documents and fails if no keys match. Rerun after importing more content. Existing groups, segments and scores are left in place, including local editor changes.
+
+[Profiles.json](src/Umbraco.Commerce.DemoStore.Web/Engage/Profiles.json) defines the Blendid tea shoppers and Blendid tea journey groups, five personas, four stages and nine segments. Each segment follows one active persona or stage. The importer keeps their GUIDs and resolves the local numeric IDs for the rules. Engage's default journey remains available.
+
+[Scores.csv](src/Umbraco.Commerce.DemoStore.Web/Engage/Scores.csv) has one row per document key. Positive values add points, zero leaves that association unset. The columns follow the profile order. Shared pages give every persona equal points. The seed contains no visitor history or Relewise credentials.
+
+### Verify the integration
+
+With Relewise configured, the storefront uses the Engage visitor GUID as the Relewise temporary ID. Login links it to the Umbraco member key. Logout rotates the visitor ID. Existing SQLite installations keep the standalone Relewise cookie.
+
+Engage pageview, goal and scoring events trigger a user update after the response. Multiple events for one visitor in a request produce one update. The update uses Engage’s active memberships and skips simulated and preview segments.
+
+| Engage membership | Relewise user field |
+| --- | --- |
+| Segment | Classification `EngageSegment:<segment GUID>` with the segment name as its value. Inactive memberships send null. |
+| Persona | `EngagePersonas` and `EngagePersonaIds` string lists |
+| Journey stage | `EngageCustomerJourneySteps` and `EngageCustomerJourneyStepIds` string lists |
+
+With a new visitor outside preview mode, open the Black Tea category. Check for Everyday Drinker and Compare, with Everyday tea regulars and Comparing teas as the active classifications. Compare the Engage visitor GUID with the Relewise temporary ID. Segment membership refreshes on pageviews and client-side goal completions. A deleted segment is no longer returned by Engage, so remove its classification separately in Relewise.
+
 ## Where the integration lives
 
 | Area | Start here |

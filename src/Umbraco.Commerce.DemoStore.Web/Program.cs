@@ -12,6 +12,7 @@ using Umbraco.Cms.Core.Search;
 using Umbraco.Cms.Search.Provider.Examine.Services;
 using Umbraco.Commerce.DemoStore;
 using Umbraco.Commerce.DemoStore.Models;
+using Umbraco.Engage.Infrastructure.Events;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 if (IPAddress.TryParse(builder.Configuration["Hosting:ReverseProxyAddress"], out var reverseProxyAddress))
@@ -21,6 +22,21 @@ if (IPAddress.TryParse(builder.Configuration["Hosting:ReverseProxyAddress"], out
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
         options.KnownProxies.Add(reverseProxyAddress);
     });
+}
+
+// Engage's startup check rejects the bundled SQLite store.
+var useEngage = !string.Equals(builder.Configuration["ConnectionStrings:umbracoDbDSN_ProviderName"],
+    "Microsoft.Data.Sqlite", StringComparison.OrdinalIgnoreCase);
+var seedEngage = args.Contains("--seed-engage");
+if (seedEngage && !useEngage)
+{
+    throw new InvalidOperationException("Engage seeding requires a SQL Server store. Check both umbracoDbDSN settings.");
+}
+
+if (!useEngage)
+{
+    var exclusions = builder.Configuration.GetSection("Umbraco:CMS:TypeFinder:AdditionalAssemblyExclusionEntries");
+    exclusions[exclusions.GetChildren().Count().ToString()] = "Umbraco.Engage";
 }
 
 var relewiseConfigured = builder.Configuration.GetSection("Relewise").Exists();
@@ -46,6 +62,11 @@ if (relewiseConfigured)
     builder.Services.AddRelewise(options => options.ReadFromConfiguration(builder.Configuration));
     builder.Services.AddScoped<IRelewiseUserLocator, StorefrontRelewiseUserLocator>();
     builder.Services.AddTransient<INotificationAsyncHandler<MemberLoginSuccessNotification>, RelewiseMemberLoginHandler>();
+    if (useEngage)
+    {
+        builder.Services.AddTransient<INotificationAsyncHandler<MemberLogoutSuccessNotification>, RelewiseMemberLogoutHandler>();
+        builder.Services.AddSingleton<EngageProfileSync>();
+    }
     builder.Services.AddTransient<CollectionBrandMapper>();
     builder.Services.AddAsyncValueConverter<TextAreaPropertyValueConverter>();
     builder.Services.AddAsyncValueConverter<CommerceMediaConverter>();
@@ -112,6 +133,21 @@ umbraco.Build();
 WebApplication app = builder.Build();
 
 await app.BootUmbracoAsync();
+
+if (seedEngage)
+{
+    using var scope = app.Services.CreateScope();
+    EngageSeed.Apply(scope.ServiceProvider, builder.Configuration);
+    return;
+}
+
+if (relewiseConfigured && useEngage)
+{
+    // Engage dispatches all implemented event interfaces to each registered listener.
+    var profiles = app.Services.GetRequiredService<EngageProfileSync>();
+    SystemEventService.Register<AnalyticsPageviewExtractedEvent>(profiles);
+    app.Lifetime.ApplicationStopped.Register(() => SystemEventService.Unregister(profiles));
+}
 
 if (reverseProxyAddress is not null)
 {
